@@ -1,6 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// Reusable pagination controls widget with prev/next buttons and page info
+import '../../../core/theme/app_surfaces.dart';
+
+/// Pagination controls for a paged list/table view (§14).
+///
+/// A bordered counter pill (`height: 36`, `radius: 20`, 13px text) followed
+/// by `32×36` circular-ripple arrow buttons. Disabled arrows dim to
+/// the tertiary text tone rather than disappearing, so the control doesn't
+/// change width as the user pages.
+///
+/// The pill deliberately carries **no** `BoxShadow`: §3 reserves shadows for
+/// cards and panels, and the pill reads as a chip, not a surface.
+///
+/// Renders nothing at all when there is only one page: with both arrows
+/// disabled, the pill was just noise — a "1-14/14" counter next to two
+/// buttons that could never do anything, on every list short enough to fit
+/// on a single page.
 class PaginationControls extends StatelessWidget {
   final bool canGoToPreviousPage;
   final bool canGoToNextPage;
@@ -21,78 +36,83 @@ class PaginationControls extends StatelessWidget {
     required this.theme,
   });
 
+  /// Whether there is more than one page to move between.
+  bool get _hasMultiplePages => canGoToPreviousPage || canGoToNextPage;
+
   @override
   Widget build(BuildContext context) {
-    final Color disabled = isDark ? Colors.white.withOpacity(0.28) : Colors.black.withOpacity(0.28);
-    final Color iconActive = theme.primaryColor;
-    final Color iconInactive = disabled;
+    if (!_hasMultiplePages) return const SizedBox.shrink();
+
+    final surfaces = context.surfaces;
+    final Color activeIcon = surfaces.textPrimary;
+    final Color disabledIcon = surfaces.textTertiary.withValues(alpha: 0.6);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Center pill displaying 1-2/2 style text
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2B2B2B) : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withOpacity(0.10)
-                  : Colors.black.withOpacity(0.05),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withOpacity(0.25)
-                    : Colors.black.withOpacity(0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: surfaces.cardMuted,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: surfaces.border, width: 1),
           ),
           child: Text(
             paginationText,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white.withOpacity(0.9) : const Color(0xFF4B5563),
-            ),
+            style: TextStyle(color: surfaces.textPrimary, fontSize: 13),
           ),
         ),
 
-        const SizedBox(width: 12),
-
-        // Prev chevron (to the right of pill as in screenshot)
-        InkWell(
-          onTap: canGoToPreviousPage ? onPreviousPage : null,
-          customBorder: const CircleBorder(),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Icon(
-              Icons.chevron_left,
-              size: 20,
-              color: canGoToPreviousPage ? iconActive : iconInactive,
-            ),
-          ),
+        _ArrowButton(
+          icon: Icons.chevron_left,
+          enabled: canGoToPreviousPage,
+          onTap: onPreviousPage,
+          activeColor: activeIcon,
+          disabledColor: disabledIcon,
         ),
-
-        const SizedBox(width: 6),
-
-        // Next chevron
-        InkWell(
-          onTap: canGoToNextPage ? onNextPage : null,
-          customBorder: const CircleBorder(),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: canGoToNextPage ? iconActive : iconInactive,
-            ),
-          ),
+        _ArrowButton(
+          icon: Icons.chevron_right,
+          enabled: canGoToNextPage,
+          onTap: onNextPage,
+          activeColor: activeIcon,
+          disabledColor: disabledIcon,
         ),
       ],
+    );
+  }
+}
+
+class _ArrowButton extends StatelessWidget {
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+  final Color activeColor;
+  final Color disabledColor;
+
+  const _ArrowButton({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+    required this.activeColor,
+    required this.disabledColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 32,
+      height: 36,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        customBorder: const CircleBorder(),
+        child: Icon(
+          icon,
+          size: 20,
+          color: enabled ? activeColor : disabledColor,
+        ),
+      ),
     );
   }
 }

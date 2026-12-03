@@ -39,7 +39,6 @@ class _AppLockScreenState extends State<AppLockScreen> {
     });
 
     try {
-      // Check if biometric is available first
       final isAvailable = await BiometricService.isBiometricAvailable();
       if (!isAvailable) {
         if (mounted) {
@@ -68,7 +67,6 @@ class _AppLockScreenState extends State<AppLockScreen> {
             _errorMessage = null;
           });
 
-          // Call the callback to notify parent widget
           widget.onAuthenticationSuccess?.call();
         } else {
           setState(() {
@@ -99,15 +97,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
-                // color: isDark ? Colors.grey[950] : Colors.grey[50],
                 image: DecorationImage(
-                  ///set your login image
                   image: const AssetImage('assets/images/loginbg.png'),
                   fit: BoxFit.cover,
-                  // colorFilter: ColorFilter.mode(
-                  //   isDark
-                  //   BlendMode.dstATop,
-                  // ),
                 ),
               ),
             ),
@@ -173,7 +165,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 
-  // Build app header (todo App + logo at top)
+  /// App header: the logo and app name at the top.
   Widget _buildAppHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -198,7 +190,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     );
   }
 
-  // Build authentication header (centered)
+  /// Authentication header, centred.
   Widget _buildAuthHeader() {
     return Column(
       children: [

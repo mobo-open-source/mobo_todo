@@ -5,12 +5,13 @@ import 'package:mobo_todo/core/utils/color_constants.dart';
 class ShowLoading extends StatelessWidget {
   final String title;
   final String action;
-  final String fucntion ;
+  final String fucntion;
   const ShowLoading({
     super.key,
     required this.screenHeight,
-    required this.title, required this.action, required this.fucntion,
-    
+    required this.title,
+    required this.action,
+    required this.fucntion,
   });
 
   final double screenHeight;
@@ -20,7 +21,6 @@ class ShowLoading extends StatelessWidget {
     return PopScope(
       canPop: true,
       child: Dialog(
-        
         backgroundColor: ColorConstants.mainWhite,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 30),
@@ -29,7 +29,7 @@ class ShowLoading extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(height: screenHeight * 0.040),
-      
+
               CircleAvatar(
                 radius: 40,
                 backgroundColor: Colors.red.shade50,
@@ -41,9 +41,9 @@ class ShowLoading extends StatelessWidget {
                   ),
                 ),
               ),
-      
+
               SizedBox(height: screenHeight * 0.070),
-      
+
               Text(
                 title,
                 style: TextStyle(
@@ -54,7 +54,6 @@ class ShowLoading extends StatelessWidget {
               ),
               SizedBox(height: screenHeight * 0.020),
               Text(
-               
                 "Please wait while we $fucntion your $action ",
                 style: TextStyle(color: Colors.black54, fontSize: 16),
               ),

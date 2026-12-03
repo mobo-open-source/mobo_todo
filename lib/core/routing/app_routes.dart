@@ -7,10 +7,8 @@
 /// ```dart
 /// ```
 class AppRoutes {
-  // Private constructor to prevent instantiation
+  /// Not instantiable: this class only holds route-name constants.
   AppRoutes._();
-
-  // ==================== Auth & Setup Routes ====================
 
   /// Splash screen - shown on app launch
   static const String splash = '/';
@@ -30,21 +28,14 @@ class AppRoutes {
   /// Reset password screen
   static const String resetPassword = '/reset_password';
 
-  // ==================== Main App Routes ====================
-
   /// App entry point - handles authentication check and routing
   static const String app = '/app';
 
   /// Home scaffold - main app container with bottom navigation
   static const String home = '/home';
 
-  // ==================== Feature Routes ====================
-
   /// Dashboard screen
   static const String dashboard = '/dashboard';
-
-  
-
 
   /// Transfer home screen
   static const String transfer = '/transfer';
@@ -58,8 +49,6 @@ class AppRoutes {
 
   /// Transfer form screen (create/edit)
   static const String transferForm = '/transfer_form';
-
-  
 
   /// Move history screen
   static const String moveHistory = '/move_history';

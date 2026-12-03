@@ -7,7 +7,7 @@ class UserProfile {
   Id id = Isar.autoIncrement;
 
   @Index(unique: true, replace: true)
-  late String accountKey; // combintation of url
+  late String accountKey; // combination of url
 
   late String userId;
   late String userName;

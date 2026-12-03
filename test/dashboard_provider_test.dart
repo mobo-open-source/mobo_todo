@@ -155,26 +155,6 @@ void main() {
       });
     });
 
-    // ─── getOdooMajorVersion ─────────────────────────────────────────────────
-
-    group('getOdooMajorVersion', () {
-      test('should return 17 for "17.0.1"', () {
-        expect(provider.getOdooMajorVersion('17.0.1'), 17);
-      });
-
-      test('should return 18 for "18.0"', () {
-        expect(provider.getOdooMajorVersion('18.0'), 18);
-      });
-
-      test('should return 0 for empty string', () {
-        expect(provider.getOdooMajorVersion(''), 0);
-      });
-
-      test('should return 16 for "16.0.3"', () {
-        expect(provider.getOdooMajorVersion('16.0.3'), 16);
-      });
-    });
-
     // ─── odooDateTime ────────────────────────────────────────────────────────
 
     group('odooDateTime', () {

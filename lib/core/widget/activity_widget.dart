@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:mobo_todo/core/utils/color_constants.dart';
 import 'package:mobo_todo/features/activity%20screen/provider/activity_provider.dart';
+import 'package:mobo_todo/shared/widgets/dialogs/common_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -38,430 +40,250 @@ class Activity_Widget extends StatelessWidget {
     final homeProvider = Provider.of<ActivityProvider>(context);
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: 
-           Container(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [
-                  if (!isDarkmode)
-                    BoxShadow(
-                      blurRadius: 10,
-                      color: Colors.grey.shade300,
-                      offset: Offset(0, 1),
-                    ),
-                ],
-                color: isDarkmode
-                    ? ColorConstants.Grey800
-                    : ColorConstants.mainWhite,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: [
+            if (!isDarkmode)
+              BoxShadow(
+                blurRadius: 10,
+                color: Colors.grey.shade300,
+                offset: Offset(0, 1),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                              summary ?? "",
-                              style: TextStyle(
-                                color: isDarkmode
-                                    ? ColorConstants.mainWhite
-                                    : ColorConstants.primaryRed,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                        
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              // border: BoxBorder.all(
-                              //   width: 0.5,
-                              //   color: state == "planned"
-                              //       ? Colors.green
-                              //       : state == "today"
-                              //       ? Colors.orange
-                              //       : ColorConstants.mainRed,
-                              // ),
-                              color: state == "planned"
-                                  ? isDarkmode
-                                        ? ColorConstants.grey300
-                                        : Colors.green.shade50
-                                  : state == "today"
-                                  ? isDarkmode
-                                        ? ColorConstants.grey300
-                                        : Colors.orange.shade50
-                                  : isDarkmode
-                                  ? ColorConstants.grey300
-                                  : Colors.red.shade50,
-                            ),
-                            child: Text(
-                              state,
-                              style: TextStyle(
-                                color: state == "planned"
-                                    ? Colors.green
-                                    : state == "today"
-                                    ? Colors.orange
-                                    : Colors.red,
-                                    fontSize: 13
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: 7),
-                      
-                          Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: ColorConstants.mainWhite,
-                              boxShadow: [
-                                if (!isDarkmode)
-                                  BoxShadow(
-                                    blurRadius: 20,
-                                    color: Colors.grey.shade300,
-                                    offset: Offset(0, 2),
-                                  ),
-                              ],
-                            ),
-                            child: CircleAvatar(
-                              radius: 13,
-                              backgroundColor: !isDarkmode
-                                  ? state == "planned"
-                                        ? Colors.green.shade400
-                                        : state == "overdue"
-                                        ? Colors.red
-                                        : Colors.orange.shade300
-                                  : ColorConstants.grey300,
-                              child: Padding(
-                                padding: EdgeInsets.all(4),
-                                child: activityTypeName == "Call"
-                                    ? HugeIcon(
-                                        icon: HugeIcons.strokeRoundedCall,
-                                        color: isDarkmode
-                                            ? ColorConstants.mainBlack
-                                            : ColorConstants.mainWhite,
-                                      )
-                                    : activityTypeName == "Email"
-                                    ? HugeIcon(
-                                        icon: HugeIcons.strokeRoundedMail01,
-                                        color: isDarkmode
-                                            ? ColorConstants.mainBlack
-                                            : ColorConstants.mainWhite,
-                                      )
-                                    : activityTypeName == "To-Do"
-                                    ? HugeIcon(
-                                        icon: HugeIcons.strokeRoundedTick02,
-                                        color: isDarkmode
-                                            ? ColorConstants.mainBlack
-                                            : ColorConstants.mainWhite,
-                                      )
-                                    : activityTypeName == "Meeting"
-                                    ? HugeIcon(
-                                        icon: HugeIcons.strokeRoundedUserGroup,
-                                        color: isDarkmode
-                                            ? ColorConstants.mainBlack
-                                            : ColorConstants.mainWhite,
-                                      )
-                                    : HugeIcon(
-                                        icon: HugeIcons.strokeRoundedShare03,
-                                        color: isDarkmode
-                                            ? ColorConstants.mainBlack
-                                            : ColorConstants.mainWhite,
-                                      ),
-                              ),
-                            ),
-                          ),
-                          //// icpons
-                          ///
-                          PopupMenuButton<String>(
-                            color: isDarkmode
-                                ? ColorConstants.Grey800
-                                : ColorConstants.mainWhite,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            icon: HugeIcon(
-                              icon: HugeIcons.strokeRoundedMoreVertical,
-                              color: isDarkmode
-                                  ? ColorConstants.mainWhite
-                                  : Colors.black,
-                              size: 20,
-                            ),
-                            onSelected: (value) {
-                              switch (value) {
-                                case 'done':
+          ],
+          color: isDarkmode ? ColorConstants.Grey800 : ColorConstants.mainWhite,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        summary ?? "",
+                        style: TextStyle(
+                          color: isDarkmode
+                              ? ColorConstants.mainWhite
+                              : ColorConstants.primaryRed,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    // §10 — the canonical status badge, so an activity
+                    // state reads the same as every other state in the
+                    // app. Was an ad-hoc pill built from
+                    // `Colors.green.shade50`/`orange.shade50`/`red.shade50`
+                    // with a flat grey stand-in for dark mode.
+                    StatusColors.buildStatusBadge(
+                      context,
+                      StatusColors.labelForActivityState(state),
+                      color: StatusColors.forActivityState(state),
+                    ),
+                    SizedBox(width: 7),
 
-                                  break;
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: ColorConstants.mainWhite,
+                        boxShadow: [
+                          if (!isDarkmode)
+                            BoxShadow(
+                              blurRadius: 20,
+                              color: Colors.grey.shade300,
+                              offset: Offset(0, 2),
+                            ),
+                        ],
+                      ),
+                      // §16 — tinted icon circle: a 10%-alpha wash of
+                      // the state's own semantic colour in both modes,
+                      // replacing the raw `Colors.green.shade400`/
+                      // `Colors.red` set and the flat grey it fell back
+                      // to in dark mode.
+                      // §16 tinted icon circle: a wash of the state's own
+                      // semantic colour behind an icon drawn in that same
+                      // colour. The icon used to be white, which was legible
+                      // only while the circle was a solid saturated fill —
+                      // against the tint it disappeared completely.
+                      child: CircleAvatar(
+                        radius: 13,
+                        // Same source as the badge above. These two branches
+                        // had already drifted: the badge tested for "today"
+                        // while the icon tested for "overdue", so an
+                        // unrecognised state drew an orange circle under a
+                        // red badge.
+                        backgroundColor: StatusColors.forActivityState(
+                          state,
+                        ).withValues(alpha: isDarkmode ? 0.28 : 0.16),
+                        child: HugeIcon(
+                          icon: _iconForActivityType(activityTypeName),
+                          size: 14,
+                          color: StatusColors.forActivityState(state),
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      color: isDarkmode
+                          ? ColorConstants.Grey800
+                          : ColorConstants.mainWhite,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      icon: HugeIcon(
+                        icon: HugeIcons.strokeRoundedMoreVertical,
+                        color: isDarkmode
+                            ? ColorConstants.mainWhite
+                            : Colors.black,
+                        size: 20,
+                      ),
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'done':
+                            break;
 
-                                case 'cancel':
-
-                                  break;
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              PopupMenuItem(
-                                onTap: () {
-                                  context
-                                      .read<ActivityProvider>()
-                                      .doneActivities(activityId!, context);
-                                },
-                                value: 'done',
-                                child: Row(
-                                  children: [
-                                    HugeIcon(
-                                      icon: HugeIcons
-                                          .strokeRoundedCheckmarkCircle02,
-                                      size: 18,
-                                      color: Colors.green,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Mark as Done',
-                                      style: TextStyle(
-                                        color: isDarkmode
-                                            ? ColorConstants.mainWhite
-                                            : ColorConstants.mainBlack,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          case 'cancel':
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          onTap: () {
+                            context.read<ActivityProvider>().doneActivities(
+                              activityId!,
+                              context,
+                            );
+                          },
+                          value: 'done',
+                          child: Row(
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                                size: 18,
                               ),
-                              PopupMenuItem(
-                                onTap: () {
-                                  context
-                                      .read<ActivityProvider>()
-                                      .cancelActivities(activityId!, context);
-                                },
-                                value: 'cancel',
-                                child: Row(
-                                  children: [
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedCancelCircle,
-                                      size: 18,
-                                      color: Colors.red,
-                                    ),
-                                   SizedBox(width: 8),
-                                    Text(
-                                      'Cancel',
-                                      style: TextStyle(
-                                        color: isDarkmode
-                                            ? ColorConstants.mainWhite
-                                            : ColorConstants.mainBlack,
-                                      ),
-                                    ),
-                                  ],
+                              SizedBox(width: 8),
+                              Text(
+                                'Mark as Done',
+                                style: TextStyle(
+                                  color: isDarkmode
+                                      ? ColorConstants.mainWhite
+                                      : ColorConstants.mainBlack,
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                      Text(
-                        overflow: TextOverflow.ellipsis,
-                        "Releated to : ${resmodel}",
-                        style: TextStyle(
-                          color: isDarkmode
-                              ? ColorConstants.mainWhite
-                              : ColorConstants.Grey800,
                         ),
-                      ),
-                    ],
-                  ),
-
-                  SizedBox(height:5),
-                  Row(
-                    children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedClock01,
-                        size: 14,
-                        color: isDarkmode
-                            ? ColorConstants.mainWhite
-                            : ColorConstants.mainGrey
-                      ),
-                      SizedBox(width: screenWidth * 0.010),
-
-                      Text(
-                        DateFormat('dd MMM yyyy').format(parsedDate),
-                        style: TextStyle(
-                          color: isDarkmode
-                              ? ColorConstants.mainWhite
-                              : ColorConstants.Grey800,
+                        PopupMenuItem(
+                          onTap: () async {
+                            // Cancelling removes the activity on the server,
+                            // so ask first, through the same shared dialog
+                            // as Delete Activity.
+                            final confirmed = await CommonDialog.confirm(
+                              context,
+                              title: 'Cancel Activity',
+                              message:
+                                  'Are you sure you want to cancel this activity? This action cannot be undone.',
+                              confirmText: 'Cancel',
+                              cancelText: 'Keep',
+                              icon: HugeIcons.strokeRoundedAlert02,
+                              topIconCentered: true,
+                              iconColor: AppTheme.primaryColor,
+                            );
+                            if (confirmed != true || !context.mounted) return;
+                            context.read<ActivityProvider>().cancelActivities(
+                              activityId!,
+                              context,
+                            );
+                          },
+                          value: 'cancel',
+                          child: Row(
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedCancelCircle,
+                                size: 18,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'Cancel',
+                                style: TextStyle(
+                                  color: isDarkmode
+                                      ? ColorConstants.mainWhite
+                                      : ColorConstants.mainBlack,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ],
+                ),
+                Text(
+                  overflow: TextOverflow.ellipsis,
+                  "Releated to : ${resmodel}",
+                  style: TextStyle(
+                    color: isDarkmode
+                        ? ColorConstants.mainWhite
+                        : ColorConstants.Grey800,
                   ),
-                  SizedBox(height: 5),
-
-                  Row(
-                    children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedUser,
-                        size: 18,
-                        color: isDarkmode
-                            ? ColorConstants.mainWhite
-                            : ColorConstants.mainGrey,
-                      ),
-
-                      SizedBox(width: screenWidth * 0.010),
-                      Text(
-                        "Assigned to :  ${assignees}",
-                        style: TextStyle(
-                          color: isDarkmode
-                              ? ColorConstants.mainWhite
-                              : ColorConstants.Grey800,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: screenHeight * 0.010),
-                  // Row(
-                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  //   children: [
-                  //     Text(
-                  //       "Activity Type",
-                  //       style: TextStyle(
-                  //         fontWeight: FontWeight.w600,
-                  //         fontSize: 15,
-                  //         color: ColorConstants.mainBlack,
-                  //       ),
-                  //     ),
-
-                  //     Text(
-                  //       activityTypeName,
-                  //       style: TextStyle(
-                  //         color: ColorConstants.primaryRed,
-
-                  //         fontWeight: FontWeight.w600,
-                  //       ),
-                  //     ),
-                  //   ],
-                  // ),
-                  // Row(
-                  //   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  //   children: [
-                  //     Column(
-                  //       children: [
-                  // Container(
-                  //   decoration: BoxDecoration(
-                  //     shape: BoxShape.circle,
-                  //     color: ColorConstants.mainWhite,
-                  //     boxShadow: [
-                  //       BoxShadow(
-                  //         blurRadius: 20,
-                  //         color: Colors.grey.shade300,
-                  //       ),
-                  //     ],
-                  //   ),
-                  //           child: CircleAvatar(
-                  //             radius: 25,
-                  //             backgroundColor: Colors.grey.shade50,
-                  //             child: Padding(
-                  //               child: HugeIcon(
-                  //                 icon: HugeIcons.strokeRoundedCall,
-                  //                 color: ColorConstants.primaryRed,
-                  //               ),
-                  //             ),
-                  //           ),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //     Column(
-                  //       children: [
-                  //         Container(
-                  //           decoration: BoxDecoration(
-                  //             shape: BoxShape.circle,
-                  //             color: ColorConstants.mainWhite,
-                  //             boxShadow: [
-                  //               BoxShadow(
-                  //                 blurRadius: 20,
-                  //                 color: Colors.grey.shade300,
-                  //               ),
-                  //             ],
-                  //           ),
-                  //           child: CircleAvatar(
-                  //             radius: 25,
-                  //             backgroundColor: Colors.grey.shade50,
-                  //             child: Padding(
-                  //               child: HugeIcon(
-                  //                 icon: HugeIcons.strokeRoundedMessage01,
-                  //                 color: Colors.blue.shade900,
-                  //               ),
-                  //             ),
-                  //           ),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //     Column(
-                  //       children: [
-                  //         Container(
-                  //           decoration: BoxDecoration(
-                  //             shape: BoxShape.circle,
-                  //             color: ColorConstants.mainWhite,
-                  //             boxShadow: [
-                  //               BoxShadow(
-                  //                 blurRadius: 20,
-                  //                 color: Colors.grey.shade300,
-                  //               ),
-                  //             ],
-                  //           ),
-                  //           child: CircleAvatar(
-                  //             radius: 25,
-                  //             backgroundColor: Colors.grey.shade50,
-                  //             child: Padding(
-                  //               child: HugeIcon(
-                  //                 icon: HugeIcons.strokeRoundedWhatsapp,
-                  //                 color: Colors.green,
-                  //               ),
-                  //             ),
-                  //           ),
-                  //         ),
-                  //         Text(
-                  //           overflow: TextOverflow.ellipsis,
-
-                  //           maxLines: 1,
-                  //           "Whats app",
-                  //         ),
-                  //       ],
-                  //     ),
-                  //     Column(
-                  //       children: [
-                  //         Container(
-                  //           decoration: BoxDecoration(
-                  //             shape: BoxShape.circle,
-                  //             color: ColorConstants.mainWhite,
-                  //             boxShadow: [
-                  //               BoxShadow(
-                  //                 blurRadius: 20,
-                  //                 color: Colors.grey.shade300,
-                  //               ),
-                  //             ],
-                  //           ),
-                  //           child: CircleAvatar(
-                  //             radius: 25,
-                  //             backgroundColor: Colors.grey.shade50,
-                  //             child: Padding(
-                  //               child: HugeIcon(
-                  //                 icon: HugeIcons.strokeRoundedMailOpen,
-                  //                 color: Colors.deepOrangeAccent,
-                  //               ),
-                  //             ),
-                  //           ),
-                  //         ),
-                  //       ],
-                  //     ),
-                  //   ],
-                  // ),
-                ],
-              ),
+                ),
+              ],
             ),
+
+            SizedBox(height: 5),
+            Row(
+              children: [
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedClock01,
+                  size: 14,
+                  color: isDarkmode
+                      ? ColorConstants.mainWhite
+                      : ColorConstants.mainGrey,
+                ),
+                SizedBox(width: screenWidth * 0.010),
+
+                Text(
+                  DateFormat('dd MMM yyyy').format(parsedDate),
+                  style: TextStyle(
+                    color: isDarkmode
+                        ? ColorConstants.mainWhite
+                        : ColorConstants.Grey800,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 5),
+
+            Row(
+              children: [
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedUser,
+                  size: 18,
+                  color: isDarkmode
+                      ? ColorConstants.mainWhite
+                      : ColorConstants.mainGrey,
+                ),
+
+                SizedBox(width: screenWidth * 0.010),
+                Text(
+                  "Assigned to :  ${assignees}",
+                  style: TextStyle(
+                    color: isDarkmode
+                        ? ColorConstants.mainWhite
+                        : ColorConstants.Grey800,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: screenHeight * 0.010),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -481,12 +303,12 @@ class ActivityCardShimmer extends StatelessWidget {
     final bool isDarkTheme = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10,horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(15),
-          color: isDarkTheme ? const Color(0xFF1E1E1E) : Colors.white,
+          color: isDarkTheme ? AppTheme.darkSurface : Colors.white,
           boxShadow: isDarkTheme
               ? []
               : [
@@ -498,14 +320,15 @@ class ActivityCardShimmer extends StatelessWidget {
                 ],
         ),
         child: Shimmer.fromColors(
-          baseColor: isDarkTheme ? const Color(0xFF2A2A2A) : Colors.grey.shade300,
+          baseColor: isDarkTheme
+              ? const Color(0xFF2A2A2A)
+              : Colors.grey.shade300,
           highlightColor: isDarkTheme
               ? const Color(0xFF3A3A3A)
               : Colors.grey.shade100,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              /// Top row (title + status + icon + menu)
               Row(
                 children: [
                   Expanded(
@@ -528,15 +351,13 @@ class ActivityCardShimmer extends StatelessWidget {
                   _box(height: 22, width: 22, isDarkTheme: isDarkTheme),
                 ],
               ),
-      
+
               const SizedBox(height: 6),
-      
-              /// Related to
+
               _box(height: 14, width: 180, isDarkTheme: isDarkTheme),
-      
+
               SizedBox(height: screenHeight * 0.010),
-      
-              /// Date row
+
               Row(
                 children: [
                   _box(height: 14, width: 14, isDarkTheme: isDarkTheme),
@@ -544,10 +365,9 @@ class ActivityCardShimmer extends StatelessWidget {
                   _box(height: 14, width: 100, isDarkTheme: isDarkTheme),
                 ],
               ),
-      
+
               SizedBox(height: screenHeight * 0.010),
-      
-              /// Assigned to
+
               Row(
                 children: [
                   _box(height: 25, width: 18, isDarkTheme: isDarkTheme),
@@ -596,5 +416,24 @@ class ActivityCardShimmer extends StatelessWidget {
         shape: BoxShape.circle,
       ),
     );
+  }
+}
+
+/// The glyph for an activity type.
+///
+/// Was a five-branch inline ternary that repeated the icon colour in every
+/// arm — which is how the colour came to be wrong in all five at once.
+List<List<dynamic>> _iconForActivityType(String? activityTypeName) {
+  switch (activityTypeName) {
+    case 'Call':
+      return HugeIcons.strokeRoundedCall;
+    case 'Email':
+      return HugeIcons.strokeRoundedMail01;
+    case 'To-Do':
+      return HugeIcons.strokeRoundedTick02;
+    case 'Meeting':
+      return HugeIcons.strokeRoundedUserGroup;
+    default:
+      return HugeIcons.strokeRoundedShare03;
   }
 }

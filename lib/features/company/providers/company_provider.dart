@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:mobo_todo/features/company/company_local_data_source.dart';
 
@@ -12,7 +11,7 @@ class CompanyProvider extends ChangeNotifier {
   List<Map<String, dynamic>> _companies = [];
   int? _selectedCompanyId;
 
-  // Multi-company selection for request context (allowed_company_ids)
+  /// Companies sent as `allowed_company_ids` in the request context.
   List<int> _selectedAllowedCompanyIds = [];
   bool _loading = false;
   bool _switching = false;
@@ -40,8 +39,8 @@ class CompanyProvider extends ChangeNotifier {
   }
 
   /// Updates the selected allowed companies for RPC context injection.
-  /// 
-  /// This doesn't change the active company, but controls which companies 
+  ///
+  /// This doesn't change the active company, but controls which companies
   /// are included in the 'allowed_company_ids' context.
   Future<void> setAllowedCompanies(List<int> allowedIds) async {
     // Filter to companies available to the user
@@ -60,7 +59,6 @@ class CompanyProvider extends ChangeNotifier {
       _selectedAllowedCompanyIds.map((e) => e.toString()).toList(),
     );
 
-    // Update session context
     if (_selectedCompanyId != null) {
       await OdooSessionManager.updateCompanySelection(
         companyId: _selectedCompanyId!,

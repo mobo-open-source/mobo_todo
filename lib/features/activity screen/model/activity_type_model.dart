@@ -3,11 +3,7 @@ class ActivityTypeModel {
   final String name;
   final String? icon;
 
-  ActivityTypeModel({
-    required this.id,
-    required this.name,
-    this.icon,
-  });
+  ActivityTypeModel({required this.id, required this.name, this.icon});
 
   factory ActivityTypeModel.fromMap(Map<String, dynamic> map) {
     return ActivityTypeModel(
@@ -18,8 +14,7 @@ class ActivityTypeModel {
   }
   static List<ActivityTypeModel> fromList(List<dynamic> list) {
     return list
-        .map((item) =>
-            ActivityTypeModel.fromMap(item as Map<String, dynamic>))
+        .map((item) => ActivityTypeModel.fromMap(item as Map<String, dynamic>))
         .toList();
   }
 }

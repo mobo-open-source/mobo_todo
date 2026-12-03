@@ -1,22 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:shimmer/shimmer.dart';
 
-enum ShimmerType {
-  standard,
-  simple,
-  product,
-  search,
-  settings,
-  profile,
-  form,
-}
+enum ShimmerType { standard, simple, product, search, settings, profile, form }
 
 class ListShimmer {
   static Widget buildListItemShimmer(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final base = isDark ? Colors.grey[800]! : Colors.grey[300]!;
     final highlight = isDark ? Colors.grey[700]! : Colors.grey[100]!;
-    final cardBg = isDark ? Colors.grey[850]! : Colors.white;
+    final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
 
     return Shimmer.fromColors(
       baseColor: base,
@@ -119,7 +112,7 @@ class ListShimmer {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final base = isDark ? Colors.grey[800]! : Colors.grey[300]!;
     final highlight = isDark ? Colors.grey[700]! : Colors.grey[100]!;
-    final cardBg = isDark ? Colors.grey[850]! : Colors.white;
+    final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
 
     return Shimmer.fromColors(
       baseColor: base,
@@ -168,7 +161,7 @@ class ListShimmer {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final base = isDark ? Colors.grey[800]! : Colors.grey[300]!;
     final highlight = isDark ? Colors.grey[700]! : Colors.grey[100]!;
-    final cardBg = isDark ? Colors.grey[850]! : Colors.white;
+    final cardBg = isDark ? AppTheme.darkSurface : Colors.white;
 
     return Shimmer.fromColors(
       baseColor: base,

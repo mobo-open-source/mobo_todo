@@ -69,7 +69,9 @@ class LoadingWidget extends StatelessWidget {
           child: Card(
             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
             elevation: 8,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
               child: Column(
@@ -99,44 +101,67 @@ class LoadingWidget extends StatelessWidget {
   }
 
   Widget _buildLoader(Color resolvedColor, bool isDark) {
+    final animated = _buildAnimated(resolvedColor, isDark);
+
+    // Without a message there is nothing to lay out in a column — returning
+    // the animation directly keeps the widget from imposing a Center's
+    // sizing on whatever tight box the caller put it in (an inline button,
+    // typically).
+    if (message == null || message!.trim().isEmpty) return animated;
+
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildAnimated(resolvedColor, isDark),
-          if (message != null && message!.trim().isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              message!,
-              style: TextStyle(
-                color: isDark ? Colors.grey[300] : Colors.black87,
-                fontSize: 14,
-              ),
-              textAlign: TextAlign.center,
+          animated,
+          const SizedBox(height: 12),
+          Text(
+            message!,
+            style: TextStyle(
+              color: isDark ? Colors.grey[300] : Colors.black87,
+              fontSize: 14,
             ),
-          ],
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
   }
 
   Widget _buildAnimated(Color resolvedColor, bool isDark) {
+    final Widget animation;
+
     if (reduceMotion) {
       // Static, low-motion fallback
-      return Icon(Icons.hourglass_empty_rounded, color: resolvedColor, size: size);
+      animation = Icon(
+        Icons.hourglass_empty_rounded,
+        color: resolvedColor,
+        size: size,
+      );
+    } else {
+      animation = switch (variant) {
+        LoadingVariant.fourRotatingDots =>
+          LoadingAnimationWidget.fourRotatingDots(
+            color: resolvedColor,
+            size: size,
+          ),
+        LoadingVariant.staggeredDots =>
+          LoadingAnimationWidget.staggeredDotsWave(
+            color: resolvedColor,
+            size: size,
+          ),
+      };
     }
 
-    switch (variant) {
-      case LoadingVariant.fourRotatingDots:
-        return LoadingAnimationWidget.fourRotatingDots(color: resolvedColor, size: size);
-      case LoadingVariant.staggeredDots:
-        return LoadingAnimationWidget.staggeredDotsWave(color: resolvedColor, size: size);
-    }
+    // These animations lay out at exactly [size] and will overflow a parent
+    // that gives them less — an inline loader inside a fixed-height button
+    // is the usual way that happens, since the button's own padding eats
+    // into the box before the loader sees it. Scaling down degrades
+    // gracefully instead of throwing; an unbounded parent is unaffected,
+    // because scaleDown never enlarges.
+    return FittedBox(fit: BoxFit.scaleDown, child: animation);
   }
 }
 
 /// Supported animation variants for LoadingWidget
-enum LoadingVariant {
-  staggeredDots,
-  fourRotatingDots,
-}
+enum LoadingVariant { staggeredDots, fourRotatingDots }

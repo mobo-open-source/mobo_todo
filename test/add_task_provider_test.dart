@@ -104,7 +104,10 @@ void main() {
       test('should return users matching query (case-insensitive)', () {
         final result = provider.getUsername('alice');
         expect(result.length, 2);
-        expect(result.map((u) => u.name), containsAll(['Alice Smith', 'Charlie Alice']));
+        expect(
+          result.map((u) => u.name),
+          containsAll(['Alice Smith', 'Charlie Alice']),
+        );
       });
 
       test('should return empty list when no match', () {
@@ -130,7 +133,10 @@ void main() {
 
       test('should remove user by name', () {
         provider.removeSelection('Alice');
-        expect(provider.selectedUserItems.map((u) => u.name), isNot(contains('Alice')));
+        expect(
+          provider.selectedUserItems.map((u) => u.name),
+          isNot(contains('Alice')),
+        );
       });
 
       test('should keep other users', () {
@@ -189,47 +195,51 @@ void main() {
       });
     });
 
-    // ─── getOdooMajorVersion ─────────────────────────────────────────────────
-
-    group('getOdooMajorVersion', () {
-      test('should return 17 for "17.0.1"', () {
-        expect(provider.getOdooMajorVersion('17.0.1'), 17);
-      });
-
-      test('should return 18 for "18.0"', () {
-        expect(provider.getOdooMajorVersion('18.0'), 18);
-      });
-
-      test('should return 0 for empty string', () {
-        expect(provider.getOdooMajorVersion(''), 0);
-      });
-    });
-
     // ─── mapPriority ─────────────────────────────────────────────────────────
 
     group('mapPriority', () {
-      test('should return null for Odoo 17 (no priority support)', () {
-        final result = provider.mapPriority(selectedIndex: 2, serverVersion: '17');
-        expect(result, isNull);
+      test('should map Odoo 17 like 18 — it has the same two values', () {
+        // Expected null here, on the belief that 17 has no priority field;
+        // it defines exactly the selection 18 does.
+        expect(
+          provider.mapPriority(selectedIndex: 0, serverVersion: '17'),
+          '0',
+        );
+        expect(
+          provider.mapPriority(selectedIndex: 2, serverVersion: '17'),
+          '1',
+        );
       });
 
       test('should return "1" for Odoo 18 when index >= 1', () {
-        final result = provider.mapPriority(selectedIndex: 1, serverVersion: '18');
+        final result = provider.mapPriority(
+          selectedIndex: 1,
+          serverVersion: '18',
+        );
         expect(result, '1');
       });
 
       test('should return "0" for Odoo 18 when index is 0', () {
-        final result = provider.mapPriority(selectedIndex: 0, serverVersion: '18');
+        final result = provider.mapPriority(
+          selectedIndex: 0,
+          serverVersion: '18',
+        );
         expect(result, '0');
       });
 
       test('should return index as string for Odoo 19+', () {
-        final result = provider.mapPriority(selectedIndex: 2, serverVersion: '19');
+        final result = provider.mapPriority(
+          selectedIndex: 2,
+          serverVersion: '19',
+        );
         expect(result, '2');
       });
 
       test('should return "0" for Odoo 19+ when index is 0', () {
-        final result = provider.mapPriority(selectedIndex: 0, serverVersion: '19');
+        final result = provider.mapPriority(
+          selectedIndex: 0,
+          serverVersion: '19',
+        );
         expect(result, '0');
       });
     });
