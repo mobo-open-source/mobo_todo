@@ -4,7 +4,7 @@
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=ios&logoColor=white)
-![Odoo](https://img.shields.io/badge/Odoo-16%20%E2%80%93%2020-blueviolet?style=for-the-badge&logo=odoo&logoColor=white)
+![Odoo](https://img.shields.io/badge/Odoo-All%20Versions-blueviolet?style=for-the-badge&logo=odoo&logoColor=white)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg?style=for-the-badge)
 
 Mobo Todo is a Flutter mobile app for Odoo's **To-do** app. It connects to your
@@ -82,7 +82,7 @@ client.
 
 ### Prerequisites
 - Flutter SDK, stable channel (the lockfile was resolved with Flutter 3.44; Dart ≥ 3.9.2 is required)
-- An Odoo 16 – 20 server with the **To-do** (`project_todo`) or **Project** app installed
+- An Odoo server (all versions supported) with the **To-do** (`project_todo`) or **Project** app installed
 - Android Studio or VS Code; Xcode for iOS builds
 
 ### Installation
