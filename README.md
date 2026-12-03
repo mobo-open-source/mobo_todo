@@ -14,10 +14,8 @@ client.
 
 ## What's New
 
-- **Odoo 20 support** — works with Odoo 16, 17, 18, 19 and 20. Field and
-  API differences between releases (task priority scale, open/closed task
-  state, the `mobile` field removed in 19, the new binary/image format in 20)
-  are handled per server version.
+- **Odoo 20 support** — the app now works with Odoo 20, including its new
+  image format for profile photos and avatars.
 - **Two-factor authentication** — accounts protected by Odoo's TOTP 2FA can
   sign in; the code is entered in the app.
 - **Rich-text task descriptions** — a formatting editor for task notes, with
