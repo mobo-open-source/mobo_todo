@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/shared/widgets/forms/mobo_dialog_actions.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 class DataLossWarningDialog extends StatelessWidget {
@@ -41,8 +42,7 @@ class DataLossWarningDialog extends StatelessWidget {
               ),
               padding: const EdgeInsets.all(16),
               child: HugeIcon(
-                icon:
-                HugeIcons.strokeRoundedAlert02,
+                icon: HugeIcons.strokeRoundedAlert02,
                 color: isDark ? Colors.white : primaryColor,
                 size: 32,
               ),
@@ -73,58 +73,16 @@ class DataLossWarningDialog extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // Action Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed:
-                        onCancel ?? () => Navigator.of(context).pop(false),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: isDark ? Colors.grey[600]! : Colors.grey[300]!,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      cancelText,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? Colors.grey[300] : Colors.grey[700],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(context).pop(true);
-                      onConfirm();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      confirmText,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            // §5 — the shared action pair. A fourth hand-rolled variant
+            // used to live here, with a grey-bordered TextButton dismiss.
+            MoboDialogActions(
+              cancelLabel: cancelText,
+              confirmLabel: confirmText,
+              onCancel: onCancel ?? () => Navigator.of(context).pop(false),
+              onConfirm: () {
+                Navigator.of(context).pop(true);
+                onConfirm();
+              },
             ),
           ],
         ),

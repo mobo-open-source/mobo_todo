@@ -14,6 +14,15 @@ class AppSessionData {
   final List<int> allowedCompanyIds;
   final bool isStockUser;
 
+  /// Whether this account completed a second factor to sign in.
+  ///
+  /// A TOTP session cannot be re-established from the username and password
+  /// alone — the server will not hand back a usable session without the
+  /// code — so the silent re-authentication used to recover an expired
+  /// session must not be attempted for these accounts. Recorded here
+  /// because the only moment it is known is at login.
+  final bool usesTwoFactor;
+
   const AppSessionData({
     required this.odooSession,
     required this.password,
@@ -23,6 +32,7 @@ class AppSessionData {
     this.selectedCompanyId,
     this.allowedCompanyIds = const [],
     this.isStockUser = false,
+    this.usesTwoFactor = false,
   });
 
   bool get isExpired =>
@@ -42,6 +52,7 @@ class AppSessionData {
     int? selectedCompanyId,
     List<int>? allowedCompanyIds,
     bool? isStockUser,
+    bool? usesTwoFactor,
   }) {
     return AppSessionData(
       odooSession: odooSession ?? this.odooSession,
@@ -52,6 +63,7 @@ class AppSessionData {
       selectedCompanyId: selectedCompanyId ?? this.selectedCompanyId,
       allowedCompanyIds: allowedCompanyIds ?? this.allowedCompanyIds,
       isStockUser: isStockUser ?? this.isStockUser,
+      usesTwoFactor: usesTwoFactor ?? this.usesTwoFactor,
     );
   }
 
@@ -63,6 +75,8 @@ class AppSessionData {
     await prefs.setString('serverUrl', serverUrl);
     await prefs.setInt('userId', odooSession.userId);
     await prefs.setBool('isStockUser', isStockUser);
+    await prefs.setBool('usesTwoFactor', usesTwoFactor);
+    await prefs.setString('serverVersion', odooSession.serverVersion);
 
     if (expiresAt != null) {
       await prefs.setString('expiresAt', expiresAt!.toIso8601String());
@@ -82,7 +96,6 @@ class AppSessionData {
     );
     await prefs.setBool('isLoggedIn', true);
 
-    // Store password in secure storage
     await SecureStorageService.instance.storePassword(
       'session_password_username_${odooSession.userLogin}',
       password,
@@ -104,6 +117,14 @@ class AppSessionData {
     String? serverUrl = prefs.getString('serverUrl');
     final userId = prefs.getInt('userId');
     final isStockUser = prefs.getBool('isStockUser') ?? false;
+    // Absent for sessions saved before this was recorded; false is the safe
+    // default, since a non-TOTP account refreshes exactly as it always did.
+    final usesTwoFactor = prefs.getBool('usesTwoFactor') ?? false;
+    // Empty for sessions saved before this was persisted. Left empty rather
+    // than guessed: `OdooVersion.majorOf('')` is 0, which every caller
+    // already reads as "not known yet", and OdooSessionManager refreshes it
+    // from the server on the next restore.
+    final serverVersion = prefs.getString('serverVersion') ?? '';
 
     if ([sessionId, userLogin, database, serverUrl, userId].contains(null)) {
       return null;
@@ -114,7 +135,6 @@ class AppSessionData {
       serverUrl = 'https://$serverUrl';
     }
 
-    // Load password from secure storage
     String? password = await SecureStorageService.instance.getPassword(
       'session_password_username_$userLogin',
     );
@@ -158,18 +178,25 @@ class AppSessionData {
       userTz: 'UTC',
       isSystem: false,
       dbName: database!,
-      serverVersion: '16',
+      // Was hard-coded to '16', so every account reported Odoo 16 after a
+      // restart no matter which server it was on — the version was never
+      // saved, so there was nothing to restore. That drove the task list,
+      // the add-task form and the dashboard's domains off the wrong
+      // release: `is_closed` instead of `state`, and a priority field a 17
+      // server does not have.
+      serverVersion: serverVersion,
     );
 
     return AppSessionData(
       odooSession: odooSession,
       password: password,
       serverUrl: serverUrl,
-      database: database!,
+      database: database,
       expiresAt: expiresAt,
       selectedCompanyId: companyId,
       allowedCompanyIds: allowed,
       isStockUser: isStockUser,
+      usesTwoFactor: usesTwoFactor,
     );
   }
 }

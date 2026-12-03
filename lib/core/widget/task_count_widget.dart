@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:mobo_todo/core/utils/color_constants.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
@@ -24,24 +24,26 @@ class TaskCountWidget extends StatelessWidget {
     final bool isDarkTheme = Theme.of(context).brightness == Brightness.dark;
     final dashbordProvider = Provider.of<DashBoardProvider>(context);
     return Padding(
-      padding: EdgeInsets.only(left: 3),
-      child: dashbordProvider.isLoading
+      padding: EdgeInsets.zero,
+      child: dashbordProvider.isBusy
           ? CountCardShimmer(screenWidth: screenWidth, isDarkTheme: isDarkTheme)
+          // §17 — stat tile on the canonical card recipe (radius 12, with the
+          // softer statTileShadow), with the §16 tinted icon circle rather
+          // than a bare icon, a bold >=20 value and a grey 13/w500 caption
+          // beneath.
           : Container(
               width: screenWidth * 0.60,
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDarkTheme
-                    ? ColorConstants.Grey800
-                    : ColorConstants.mainWhite,
-                borderRadius: BorderRadius.circular(15),
+                color: AppTheme.cardColor(isDarkTheme),
+                borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: isDarkTheme
-                        ? ColorConstants.mainBlack
-                        : ColorConstants.grey300,
-                    blurRadius: 5,
-                    offset: Offset(0, 2),
+                    color: Colors.black.withValues(
+                      alpha: isDarkTheme ? 0.2 : 0.04,
+                    ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -51,49 +53,51 @@ class TaskCountWidget extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 15,
-                      color: isDarkTheme
-                          ? ColorConstants.mainWhite
-                          : ColorConstants.mainBlack,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isDarkTheme?Colors.white60:
+                        Colors.grey.shade600,
                     ),
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      HugeIcon(
-                        icon: HugeIcons.strokeRoundedPencilEdit02,
-                        color: isDarkTheme
-                            ? ColorConstants.mainWhite
-                            : ColorConstants.mainGrey,
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: dividerColor.withOpacity(0.1),
+                        ),
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedPencilEdit02,
+                          size: 22,
+                          color: dividerColor,
+                        ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Text(
-                        "${Count.toString().isEmpty ? 0 : Count.toString()}",
+                        Count.toString(),
                         style: TextStyle(
-                          fontSize: 21,
-                          color: isDarkTheme
-                              ? ColorConstants.mainWhite
-                              : ColorConstants.mainBlack,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 30,
+                          height: 1.1,
+                          color: AppTheme.textPrimaryOn(isDarkTheme),
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   Text(
                     subtittle,
                     style: TextStyle(
+                      fontSize: 11,
+                      height: 1.35,
                       color: isDarkTheme
-                          ? ColorConstants.mainWhite
-                          : Colors.grey.shade600,
+                          ? Colors.white54
+                          : Colors.grey.shade500,
                     ),
-                  ),
-                  SizedBox(height: 5),
-
-                  Divider(
-                    endIndent: screenWidth * 0.40,
-                    color: dividerColor,
-                    thickness: 3,
                   ),
                 ],
               ),
@@ -119,8 +123,13 @@ class CountCardShimmer extends StatelessWidget {
       width: screenWidth * 0.60,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       decoration: BoxDecoration(
-        color: isDarkTheme ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        color: AppTheme.cardColor(isDarkTheme),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDarkTheme ? Colors.grey[850]! : Colors.grey[200]!,
+          width: 0.5,
+        ),
+        boxShadow: AppShadows.statTileShadow,
       ),
       child: Shimmer.fromColors(
         baseColor: isDarkTheme ? const Color(0xFF2A2A2A) : Colors.grey.shade300,
@@ -130,12 +139,10 @@ class CountCardShimmer extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// Title
             _box(height: 14, width: 100, isDarkTheme: isDarkTheme),
 
             const SizedBox(height: 15),
 
-            /// Icon + Count
             Row(
               children: [
                 _box(
@@ -151,12 +158,10 @@ class CountCardShimmer extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            /// Subtitle
             _box(height: 12, width: 140, isDarkTheme: isDarkTheme),
 
             const SizedBox(height: 10),
 
-            /// Divider
             Container(
               height: 3,
               width: screenWidth * 0.20,

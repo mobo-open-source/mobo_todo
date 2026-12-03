@@ -3,11 +3,7 @@ class PersonalStage {
   final String name;
   final int sequence;
 
-  PersonalStage({
-    required this.id,
-    required this.name,
-    required this.sequence,
-  });
+  PersonalStage({required this.id, required this.name, required this.sequence});
 
   factory PersonalStage.fromMap(Map<String, dynamic> map) {
     return PersonalStage(

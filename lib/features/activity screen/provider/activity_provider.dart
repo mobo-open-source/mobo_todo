@@ -1,14 +1,33 @@
 import 'dart:async';
-import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
-import 'package:mobo_todo/core/widget/snackbar.dart';
+import 'package:mobo_todo/features/activity%20screen/provider/activity_views.dart';
+import 'package:mobo_todo/shared/widgets/snackbars/custom_snackbar.dart';
 import 'package:mobo_todo/features/activity%20screen/model/activity_model.dart';
 import 'package:mobo_todo/features/activity%20screen/model/activity_type_model.dart';
+import 'package:mobo_todo/features/activity%20screen/service/activity_service.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/user_model.dart';
 
 class ActivityProvider with ChangeNotifier {
   bool isloding = false;
+
+  /// Marks this provider busy **synchronously**, without notifying.
+  ///
+  /// A tab screen starts its fetch from a post-frame callback, so frame 1
+  /// paints before the fetch has set any loading flag. When the data was
+  /// already loaded (the Dashboard fetches tasks and activities too), that
+  /// first frame showed the *old* content, the fetch then flipped the flag,
+  /// and the shimmer appeared on top — the "content, then loading, then
+  /// content" flicker.
+  ///
+  /// Called at the top of `initState`, before the first build, so the
+  /// screen's very first frame is already the loading state. It deliberately
+  /// does not call `notifyListeners()`: doing so during `initState` would
+  /// mark ancestors dirty mid-build. The build that immediately follows
+  /// reads the new value anyway.
+  void markBusy() {
+    isloding = true;
+  }
 
   List<UserModel> activityUser = [];
   List<ActivityModel> activity = [];
@@ -18,30 +37,33 @@ class ActivityProvider with ChangeNotifier {
   String userQuery = "";
   String activityQuery = "";
 
-
   void clearProvider() {
     activityUser.clear();
     activity.clear();
+    activityType.clear();
     selecteActivity = null;
+    selectUser = null;
     userQuery = "";
     activityQuery = "";
+    // Busy rather than idle: the next account's list must shimmer, not
+    // flash the empty state this reset just produced.
+    isloding = true;
     notifyListeners();
   }
 
-  void focusActivity(FocusNode node) {
-    node.addListener(() {
-      notifyListeners();
-    });
-  }
-
-  void onSelecteeUser(UserModel value) {
+  /// Sets the assignee, or clears it when [value] is null.
+  ///
+  /// Nullable so the field's clear affordance actually reaches the provider:
+  /// the form used to guard the call with `if (picked != null)`, which meant
+  /// tapping the x silently did nothing and the old value stayed selected.
+  void onSelecteeUser(UserModel? value) {
     selectUser = value;
-
-
     notifyListeners();
   }
 
-  void onSelectedtype(ActivityTypeModel value) {
+  /// Sets the activity type, or clears it when [value] is null. See
+  /// [onSelecteeUser] for why this is nullable.
+  void onSelectedtype(ActivityTypeModel? value) {
     selecteActivity = value;
     notifyListeners();
   }
@@ -66,7 +88,7 @@ class ActivityProvider with ChangeNotifier {
 
   Future<void> searchActivity(String Query) async {
     activityQuery = Query;
-    
+
     notifyListeners();
     await fecthActivityType();
   }
@@ -100,11 +122,10 @@ class ActivityProvider with ChangeNotifier {
         'kwargs': {},
       });
       CustomSnackbar.showSuccess(context, "Activity Canceled Successfully");
-      await fetchActivities();
+      await refreshActivityViews(context);
       notifyListeners();
     } catch (e) {
       CustomSnackbar.showError(context, "Activity Canceled failed");
-
     }
   }
 
@@ -121,15 +142,14 @@ class ActivityProvider with ChangeNotifier {
         'kwargs': {},
       });
       CustomSnackbar.showSuccess(context, "Mark as done Successfully");
-      await fetchActivities();
+      await refreshActivityViews(context);
       notifyListeners();
     } catch (e) {
       CustomSnackbar.showError(context, "Mark as done failed");
-
     }
   }
 
-  ////////////// ACTIVITY CREATION //////////
+  /// Schedules a new `mail.activity` of [activityTypeId] on task [taskId].
   Future<void> createActivity({
     required int taskId,
     required int activityTypeId,
@@ -170,7 +190,6 @@ class ActivityProvider with ChangeNotifier {
         'user_id': userId,
         'date_deadline': deadline, // Date for non-meeting activities
       };
-      // Create the activity
       final response = await OdooSessionManager.callKwWithCompany({
         'model': 'mail.activity',
         'method': 'create',
@@ -178,14 +197,16 @@ class ActivityProvider with ChangeNotifier {
         'kwargs': {},
       });
 
-      Navigator.pop(context);
-      CustomSnackbar.showSuccess(context, "Activity sheduled Successfully");
+      await refreshActivityViews(context);
+
+      if (context.mounted) {
+        Navigator.pop(context);
+        CustomSnackbar.showSuccess(context, "Activity sheduled Successfully");
+      }
 
       notifyListeners();
     } catch (e) {
       CustomSnackbar.showError(context, "Activity sheduled Failed");
-
-
     }
   }
 
@@ -204,7 +225,6 @@ class ActivityProvider with ChangeNotifier {
             : [],
 
         'fields': ['id', 'name', "image_1920"],
-        // 'limit': 8,
       },
     });
     final List<dynamic> users = userResult;
@@ -214,9 +234,15 @@ class ActivityProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> fetchActivities() async {
-    isloding = true;
-    notifyListeners();
+  /// [silent] refreshes in place: the list already on screen stays put and is
+  /// replaced when the result lands, instead of the whole tab turning into
+  /// shimmer. Used after Mark as Done / Cancel, where the rest of the list is
+  /// still valid.
+  Future<void> fetchActivities({bool silent = false}) async {
+    if (!silent) {
+      isloding = true;
+      notifyListeners();
+    }
     try {
       final session = await OdooSessionManager.getCurrentSession();
       final userId = session!.userId;
@@ -242,12 +268,6 @@ class ActivityProvider with ChangeNotifier {
         'args': [],
         'kwargs': {
           'domain':
-              // [
-              //   ['project_id', '=', false],
-              //   ['parent_id', '=', false],
-              //   ['display_in_project', '=', true],
-              //   ['res_model', '=', 'project.task'],
-              // ],
               [
                 ['res_model', '=', 'project.task'],
                 if (!isAdmin) ['user_id', '=', userId],
@@ -262,15 +282,19 @@ class ActivityProvider with ChangeNotifier {
             'activity_type_id',
             'state',
           ],
-          // 'limit': 20,
-          // 'order': 'date_deadline asc',
         },
       });
       activity.clear();
       final activityList = activities as List;
-      activity.addAll(activityList.map((e) => ActivityModel.fromJson(e)));
+      final todoIds = await ActivityService.todoTaskIds(
+        activityList.map<int>((e) => e['res_id'] as int),
+      );
+      activity.addAll(
+        activityList
+            .where((e) => todoIds.contains(e['res_id']))
+            .map((e) => ActivityModel.fromJson(e)),
+      );
       notifyListeners();
-
 
       isloding = false;
       notifyListeners();

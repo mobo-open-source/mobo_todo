@@ -10,7 +10,7 @@ class ActivityModel {
   final String createDate;
   final String writeDate;
 
-  ActivityModel( {
+  ActivityModel({
     required this.resName,
     required this.id,
     required this.activityTypeId,
@@ -26,19 +26,22 @@ class ActivityModel {
   factory ActivityModel.fromJson(Map<String, dynamic> json) {
     // Helper function to handle false/null values from Odoo
     String _normalizeString(dynamic value) {
-      if (value == null || value == false || value.toString() == 'false' || value.toString() == 'null') {
+      if (value == null ||
+          value == false ||
+          value.toString() == 'false' ||
+          value.toString() == 'null') {
         return '';
       }
       return value.toString();
     }
-    
+
     return ActivityModel(
       id: json['id'] as int? ?? 0,
       activityTypeId: json['activity_type_id'] as List<dynamic>? ?? [],
       summary: _normalizeString(json['summary']),
-      resName: json[ 'res_name'] ?.toString() ?? "",
+      resName: json['res_name']?.toString() ?? "",
       note: _normalizeString(json['note']),
-      
+
       dateDeadline: json['date_deadline']?.toString() ?? '',
       userId: json['user_id'] as List<dynamic>? ?? [],
       state: json['state']?.toString() ?? '',
@@ -66,10 +69,7 @@ class ActivityType {
   final int id;
   final String name;
 
-  ActivityType({
-    required this.id,
-    required this.name,
-  });
+  ActivityType({required this.id, required this.name});
   factory ActivityType.fromJson(Map<String, dynamic> json) {
     return ActivityType(
       id: json['id'] as int,
@@ -102,8 +102,9 @@ class OdooActivity {
       id: json['id'] ?? 0,
       type: json['activity_type_id']?[1] ?? 'Unknown',
       user: json['user_id']?[1] ?? 'Unassigned',
-      activityUserId:
-          json['activity_user_id'] == false ? null : json['user_id']?[0],
+      activityUserId: json['activity_user_id'] == false
+          ? null
+          : json['user_id']?[0],
       deadline: json['date_deadline'] ?? '',
     );
   }

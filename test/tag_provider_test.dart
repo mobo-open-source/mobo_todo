@@ -19,7 +19,7 @@ void main() {
     test('clearProvider should clear selectedTagItems and tagQuery', () {
       provider.selectedTagItems.add(TaskTag(id: 1, name: 'Tag1', color: 1));
       provider.tagQuery = 'search';
-      
+
       int notifications = 0;
       provider.addListener(() => notifications++);
 
@@ -32,7 +32,7 @@ void main() {
 
     test('SelectTag should add tag if not present', () {
       final tag = TaskTag(id: 1, name: 'Tag1', color: 1);
-      
+
       provider.SelectTag(tag);
 
       expect(provider.selectedTagItems.length, 1);
@@ -42,7 +42,7 @@ void main() {
     test('SelectTag should remove tag if already present', () {
       final tag = TaskTag(id: 1, name: 'Tag1', color: 1);
       provider.selectedTagItems.add(tag);
-      
+
       provider.SelectTag(tag);
 
       expect(provider.selectedTagItems, isEmpty);
@@ -51,7 +51,7 @@ void main() {
     test('removeTagSelection should remove tag by name', () {
       provider.selectedTagItems.add(TaskTag(id: 1, name: 'Tag1', color: 1));
       provider.selectedTagItems.add(TaskTag(id: 2, name: 'Tag2', color: 2));
-      
+
       provider.removeTagSelection('Tag1');
 
       expect(provider.selectedTagItems.length, 1);
@@ -66,9 +66,12 @@ void main() {
       ];
 
       final results = provider.getTags('o');
-      
+
       expect(results.length, 3);
-      expect(results.map((t) => t.name), containsAll(['Work', 'Home', 'Personal']));
+      expect(
+        results.map((t) => t.name),
+        containsAll(['Work', 'Home', 'Personal']),
+      );
     });
   });
 }

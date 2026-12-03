@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobo_todo/features/login/pages/credentials_screen.dart';
+import '../../../core/routing/page_transition.dart';
+import '../../../core/services/todo_access_service.dart';
+import '../../../shared/widgets/snackbars/custom_snackbar.dart';
 
 import 'package:provider/provider.dart';
 
@@ -16,12 +19,17 @@ class ServerSetupScreen extends StatefulWidget {
   final String? initialUrl;
   final String? initialDatabase;
 
+  /// A reason the user was sent back here (an expired database, say), shown
+  /// under the form until they change the server, protocol or database.
+  final String? initialError;
+
   const ServerSetupScreen({
     super.key,
     this.isAddingAccount = false,
     this.provider,
     this.initialUrl,
     this.initialDatabase,
+    this.initialError,
   });
 
   @override
@@ -40,6 +48,18 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
 
   String? inlineError;
 
+  /// Why the user was sent back to this screen, kept apart from [inlineError]
+  /// because that one mirrors the provider's message, and loading the
+  /// database list — which starts by itself when the last-used server is
+  /// restored — clears the provider's message. Cleared only when the user
+  /// changes the server, protocol or database, never by a programmatic
+  /// restore.
+  String? _notice;
+
+  /// How long the URL field has to stay untouched before the server is asked
+  /// for its database list.
+  static const Duration _urlDebounceDelay = Duration(seconds: 1);
+
   Timer? _urlDebounce;
 
   bool _awaitingSuggestionSelection = false;
@@ -47,6 +67,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
   @override
   void initState() {
     super.initState();
+    _notice = widget.initialError;
     _databaseFadeController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
@@ -55,6 +76,17 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
     _databaseFadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _databaseFadeController, curve: Curves.easeInOut),
     );
+
+    // Set by AppEntry when an already-logged-in session fails the
+    // module/access check on resume and gets signed out — surfaced here,
+    // once, instead of as a dialog that would otherwise reappear on every
+    // subsequent app start.
+    final signOutMessage = TodoAccessService.consumePendingSignOutMessage();
+    if (signOutMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) CustomSnackbar.showError(context, signOutMessage);
+      });
+    }
   }
 
   @override
@@ -62,6 +94,33 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
     _urlDebounce?.cancel();
     _databaseFadeController.dispose();
     super.dispose();
+  }
+
+  /// (Re)starts the wait before fetching the database list for whatever is in
+  /// the URL field by then.
+  ///
+  /// Everything that edits the URL goes through here — typing, a pasted
+  /// `https://…` that also flips the protocol, picking a protocol — so a burst
+  /// of those ends in one request. The text is read when the timer fires, not
+  /// when it is set, so the fetch never runs against a stale copy of it.
+  void _scheduleDatabaseFetch(LoginProvider provider) {
+    _urlDebounce?.cancel();
+    _urlDebounce = Timer(_urlDebounceDelay, () {
+      if (!mounted) return;
+      if (_awaitingSuggestionSelection) return;
+
+      final trimmed = provider.urlController.text.trim();
+      if (trimmed.isEmpty || !provider.isValidUrl(trimmed)) return;
+
+      if (dbHasError || inlineError != null) {
+        setState(() {
+          dbHasError = false;
+          inlineError = null;
+        });
+        provider.formKey.currentState?.validate();
+      }
+      provider.fetchDatabaseList();
+    });
   }
 
   void _handleDatabaseFetch(LoginProvider provider) {
@@ -72,17 +131,24 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
     }
   }
 
-  void _goToCredentials(LoginProvider provider) {
-    Navigator.push(
+  Future<void> _goToCredentials(LoginProvider provider) async {
+    final notice = await Navigator.push<String>(
       context,
-      MaterialPageRoute(
-        builder: (context) => CredentialsScreen(
+      dynamicRoute<String>(
+        context,
+        CredentialsScreen(
           url: provider.getFullUrl(),
           database: provider.database!,
           isAddingAccount: widget.isAddingAccount,
+          fromServerSetup: true,
         ),
       ),
     );
+
+    // The credentials screen hands back the reason when it refuses the
+    // account (an expired database) and pops itself, so it is shown here.
+    if (!mounted || notice == null) return;
+    setState(() => _notice = notice);
   }
 
   bool _canProceedToCredentials(LoginProvider provider) {
@@ -155,6 +221,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
 
                         setState(() {
                           urlHasError = domain.isEmpty;
+                          _notice = null;
 
                           _awaitingSuggestionSelection = false;
                         });
@@ -185,16 +252,11 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                           setState(() {
                             _awaitingSuggestionSelection = false;
                             inlineError = null;
+                            _notice = null;
                             dbHasError = false;
                             _shouldValidate = false;
                           });
-                          _urlDebounce?.cancel();
-                          final trimmed = provider.urlController.text.trim();
-                          if (trimmed.isNotEmpty &&
-                              provider.isValidUrl(trimmed)) {
-                            provider.formKey.currentState?.validate();
-                            provider.fetchDatabaseList();
-                          }
+                          _scheduleDatabaseFetch(provider);
                         },
                         autovalidateMode: _shouldValidate
                             ? AutovalidateMode.onUserInteraction
@@ -209,64 +271,38 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                           return null;
                         },
                         onChanged: (val) {
+                          // The error shown below the field is a copy of
+                          // provider.errorMessage that the screen re-reads on
+                          // every rebuild, so it has to go from there first.
+                          provider.clearError();
+
                           final newUrlHasError = val.isEmpty;
                           if (urlHasError != newUrlHasError ||
                               dbHasError ||
                               inlineError != null ||
+                              _notice != null ||
                               _shouldValidate) {
                             setState(() {
                               urlHasError = newUrlHasError;
                               dbHasError = false;
                               inlineError = null;
+                              _notice = null;
                               _shouldValidate = false;
                             });
                             provider.formKey.currentState?.validate();
                           }
 
-                          _urlDebounce?.cancel();
-                          final trimmed = val.trim();
-                          if (trimmed.isEmpty) {
-                            provider.fetchDatabaseList();
+                          if (val.trim().isEmpty) {
+                            _urlDebounce?.cancel();
+                            provider.clearDatabaseList();
                           } else {
-                            _urlDebounce = Timer(
-                              const Duration(milliseconds: 700),
-                              () {
-                                if (!mounted) return;
-                                if (_awaitingSuggestionSelection) {
-                                  return;
-                                }
-                                if (provider.isValidUrl(trimmed)) {
-                                  if (dbHasError || inlineError != null) {
-                                    setState(() {
-                                      dbHasError = false;
-                                      inlineError = null;
-                                    });
-                                    provider.formKey.currentState?.validate();
-                                  }
-                                  provider.fetchDatabaseList();
-                                }
-                              },
-                            );
+                            _scheduleDatabaseFetch(provider);
                           }
                         },
                         onProtocolChanged: (protocol) {
                           provider.setProtocol(protocol);
-
-                          final trimmed = provider.urlController.text.trim();
-                          if (trimmed.isNotEmpty &&
-                              provider.isValidUrl(trimmed)) {
-                            _urlDebounce?.cancel();
-                            _urlDebounce = Timer(
-                              const Duration(milliseconds: 300),
-                              () {
-                                if (!mounted) return;
-                                if (_awaitingSuggestionSelection) {
-                                  return;
-                                }
-                                provider.fetchDatabaseList();
-                              },
-                            );
-                          }
+                          if (_notice != null) setState(() => _notice = null);
+                          _scheduleDatabaseFetch(provider);
                         },
                       ),
                     ),
@@ -309,6 +345,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                                               dbHasError =
                                                   (val == null || val.isEmpty);
                                               inlineError = null;
+                                              _notice = null;
                                             });
                                             provider.formKey.currentState
                                                 ?.validate();
@@ -337,7 +374,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                       },
                     ),
 
-                    LoginErrorDisplay(error: inlineError),
+                    LoginErrorDisplay(error: inlineError ?? _notice),
 
                     LoginButton(
                       text: 'Next',
@@ -490,8 +527,6 @@ class _CustomAutocompleteFieldState extends State<_CustomAutocompleteField> {
       }).toList();
     }
 
-    for (int i = 0; i < _filteredSuggestions.length; i++) {}
-
     if (!mounted) return;
     setState(() {
       _showSuggestions = _filteredSuggestions.isNotEmpty;
@@ -617,7 +652,7 @@ class _CustomAutocompleteFieldState extends State<_CustomAutocompleteField> {
       final overlayState = Overlay.maybeOf(context);
       if (overlayState != null && overlayState.mounted) {
         overlayState.insert(_overlayEntry!);
-      } else {}
+      }
     });
   }
 

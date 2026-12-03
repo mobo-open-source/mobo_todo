@@ -1,3 +1,5 @@
+import 'package:mobo_todo/core/utils/odoo_binary.dart';
+
 class UserModel {
   final int id;
   final String name;
@@ -19,7 +21,7 @@ class UserModel {
     return UserModel(
       id: json['id'],
       name: json['name'],
-      image1920: json['image_1920'],
+      image1920: odooImageToBase64(json['image_1920']),
       mobile: json['partner_id.mobile'],
       phone: json['partner_id.phone'],
       email: json['partner_id.email'],

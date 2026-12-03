@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,16 +12,15 @@ class BiometricService {
     if (!_isInitialized) {
       _localAuth = LocalAuthentication();
       _isInitialized = true;
-
     }
   }
+
   /// Check if biometric authentication is available on the device
   static Future<bool> isBiometricAvailable() async {
     try {
       await _ensureInitialized();
 
       if (_localAuth == null) {
-
         return false;
       }
 
@@ -36,10 +34,8 @@ class BiometricService {
 
       return canCheckBiometrics;
     } on PlatformException catch (e) {
-
       return false;
     } catch (e) {
-
       return false;
     }
   }
@@ -52,7 +48,6 @@ class BiometricService {
 
       return await _localAuth!.getAvailableBiometrics();
     } catch (e) {
-
       return [];
     }
   }
@@ -67,7 +62,6 @@ class BiometricService {
   static Future<void> setBiometricEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('biometric_enabled', enabled);
-
   }
 
   /// Perform biometric authentication
@@ -78,13 +72,11 @@ class BiometricService {
     try {
       await _ensureInitialized();
       if (_localAuth == null) {
-
         return false;
       }
 
       final bool isAvailable = await isBiometricAvailable();
       if (!isAvailable) {
-
         return false;
       }
 
@@ -99,27 +91,19 @@ class BiometricService {
 
       return didAuthenticate;
     } on PlatformException catch (e) {
-
-      // Handle specific error cases
       switch (e.code) {
         case 'NotAvailable':
-
           break;
         case 'NotEnrolled':
-
           break;
         case 'LockedOut':
-
           break;
         case 'PermanentlyLockedOut':
-
           break;
         default:
-
       }
       return false;
     } catch (e) {
-
       return false;
     }
   }
@@ -152,7 +136,6 @@ class BiometricService {
     try {
       final isEnabled = await isBiometricEnabled();
       if (!isEnabled) {
-
         return false;
       }
 
@@ -160,7 +143,6 @@ class BiometricService {
 
       return isAvailable;
     } catch (e) {
-
       return false;
     }
   }
@@ -191,9 +173,6 @@ class BiometricService {
       await _ensureInitialized();
       // Pre-initialize the local auth instance
       await _localAuth?.isDeviceSupported();
-
-    } catch (e) {
-
-    }
+    } catch (e) {}
   }
 }

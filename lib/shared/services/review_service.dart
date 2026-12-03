@@ -15,7 +15,6 @@ class ReviewService {
 
   final InAppReview _inAppReview = InAppReview.instance;
 
-  // Keys for SharedPreferences
   static const String _keyOpenCount = 'review_open_count';
   static const String _keyEventCount = 'review_event_count';
   static const String _keyFirstOpenDate = 'review_first_open_date';
@@ -23,7 +22,6 @@ class ReviewService {
   static const String _keyNeverAskAgain = 'review_never_ask_again';
   static const String _keyFeedbackGiven = 'review_feedback_given';
 
-  // Thresholds
   static const int _thresholdOpens = 5;
   static const int _thresholdEvents = 5;
   static const int _thresholdDays = 5;
@@ -50,7 +48,6 @@ class ReviewService {
   Future<void> trackSignificantEvent() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Increment Event Count
     int currentEvents = prefs.getInt(_keyEventCount) ?? 0;
     currentEvents++;
     await prefs.setInt(_keyEventCount, currentEvents);
@@ -102,7 +99,7 @@ class ReviewService {
           final daysSinceLastRequest = DateTime.now()
               .difference(lastRequest)
               .inDays;
-          
+
           int waitDays = (prefs.getBool(_keyFeedbackGiven) ?? false) ? 180 : 30;
 
           if (daysSinceLastRequest < waitDays) {
@@ -164,7 +161,7 @@ class ReviewService {
     try {
       final Uri emailLaunchUri = Uri(
         scheme: 'mailto',
-        path: 'cybroplay@gmail.com', // Updated support email
+        path: 'mobo@cybrosys.com',
         query: encodeQueryParameters(<String, String>{
           'subject':
               'Feedback for mobo Todo for Odoo (${rating.toInt()} Stars)',

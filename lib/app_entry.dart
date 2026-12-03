@@ -1,83 +1,25 @@
-
-
-
-//   @override
-
-//   @override
-
-//     // Start monitoring connectivity centrally
-
-//     // Validate session if logged in
-
-//         // Extra safeguard: ensure we can actually authenticate a client.
-//         // If this fails due to temporary connectivity or server issues, DO NOT logout.
-//         // Let the app proceed so the user can retry inside the app.
-//           final sessionInfo = await client.callRPC(
-//             '/web/session/get_session_info',
-//             'call',
-//             {},
-//           // company_id is usually in: sessionInfo['user_companies']['current_company']
-
-
-//           // Intentionally do not clear session here.
-//     bool inventoryInstalled = true; // Force true for now
-//           'model': 'ir.module.module',
-//           'method': 'search_count',
-//           'args': [
-//             [
-//               ['name', '=', 'project_todo'],
-//               ['state', '=', 'installed'],
-//             ],
-//           ],
-//           'kwargs': {},
-
-//         // Keep as false; the MissingInventoryScreen will allow retry
-//       'isLoggedIn': isLoggedIn && sessionValid,
-//       'biometricEnabled': biometricEnabled,
-//       'inventoryInstalled': inventoryInstalled,
-//   @override
-//     return FutureBuilder<Map<String, dynamic>>(
-//       future: _initFuture,
-
-
-
-//         // Check if biometric should be skipped
-//         final shouldSkipBiometric =
-
-//         // Show biometric lock screen if enabled and logged in
-//           return AppLockScreen(
-//               // so that startup checks (including inventory module check)
-//               // can run and route either to HomeScaffold or MissingInventoryScreen.
-//               Navigator.pushReplacement(
-//                 context,
-//             },
-//           // If logged in but inventory not installed, show guidance screen
-//           /*
-//             return MissingInventoryScreen(
-//               },
-//           */
-//           // No biometric, go directly to app
-
-//         // Not logged in, show login screen
-//       },
-
-import 'dart:developer';
-
 import 'package:flutter/material.dart';
 
 import 'package:mobo_todo/core/widget/bottom_navigation_bar.dart';
-import 'package:mobo_todo/core/widget/module_missing_dailoque.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'shared/widgets/loaders/loading_indicator.dart';
-import 'features/login/pages/server_setup_screen.dart';
-import 'features/login/pages/app_lock_screen.dart';
-import 'core/services/session_service.dart';
-import 'core/services/odoo_session_manager.dart';
-import 'core/services/biometric_context_service.dart';
-import 'core/routing/page_transition.dart';
-import 'core/services/connectivity_service.dart';
 
+import 'core/routing/page_transition.dart';
+import 'core/services/biometric_context_service.dart';
+import 'core/services/connectivity_service.dart';
+import 'core/services/connectivity_status.dart';
+import 'core/services/odoo_session_manager.dart';
+import 'core/services/session_service.dart';
+import 'core/services/todo_access_service.dart';
+import 'core/utils/database_expiry.dart';
+import 'features/login/pages/app_lock_screen.dart';
+import 'features/login/pages/server_setup_screen.dart';
+import 'shared/widgets/dialogs/module_missing_dialog.dart';
+import 'shared/widgets/loaders/loading_indicator.dart';
+
+/// Entry point widget that resolves authentication state and routes the user
+/// to the appropriate screen on app launch.
 class AppEntry extends StatefulWidget {
+  /// When true, the biometric prompt is bypassed for this navigation.
   final bool skipBiometric;
 
   const AppEntry({super.key, this.skipBiometric = false});
@@ -88,56 +30,112 @@ class AppEntry extends StatefulWidget {
 
 class _AppEntryState extends State<AppEntry> {
   late Future<Map<String, dynamic>> _initFuture;
-  bool _handledMissingModule = false;
+  bool _moduleDialogShown = false;
 
   @override
   void initState() {
     super.initState();
     ConnectivityService.instance.startMonitoring();
+    ConnectivityStatus.instance.serverProbe = OdooSessionManager.pingServer;
+    ConnectivityStatus.instance.start();
     _initFuture = _checkAuthStatus();
   }
 
   Future<Map<String, dynamic>> _checkAuthStatus() async {
     await SessionService.instance.initialize();
-
     final prefs = await SharedPreferences.getInstance();
-    final session = SessionService.instance.currentSession;
 
+    final session = SessionService.instance.currentSession;
     final isLoggedIn = session != null;
     final biometricEnabled = prefs.getBool('biometric_enabled') ?? false;
+
     bool sessionValid = false;
+    bool forceServerSetup = false;
+    bool signedOut = false;
+    bool moduleMissingOnResume = false;
 
     if (isLoggedIn) {
       sessionValid = await OdooSessionManager.isSessionValid();
-    }
 
-    bool todoInstalled = false;
+      if (sessionValid) {
+        try {
+          final client = await OdooSessionManager.getClientEnsured();
 
-    if (isLoggedIn && sessionValid) {
-      try {
-        final client = await OdooSessionManager.getClientEnsured();
-        final count = await client.callKw({
-          'model': 'ir.module.module',
-          'method': 'search_count',
-          'args': [
-            [
-              ['name', '=', 'project_todo'],
-              ['state', '=', 'installed'],
-            ],
-          ],
-          'kwargs': {},
-        });
+          final sessionInfo = await client.callRPC(
+            '/web/session/get_session_info',
+            'call',
+            {},
+          );
 
-        todoInstalled = count is int && count > 0;
-      } catch (e) {
+          // The first check on a resumed session, from the answer just
+          // received (no extra request) and ahead of the module and access
+          // checks. The account whose database has expired is signed out —
+          // this one only, not every saved account — and the server-setup
+          // screen is told why.
+          if (DatabaseExpiry.hasExpired(
+            sessionInfo is Map ? sessionInfo['expiration_date'] : null,
+          )) {
+            await OdooSessionManager.logout();
+            return {
+              'isLoggedIn': false,
+              'biometricEnabled': biometricEnabled,
+              'forceServerSetup': false,
+              'moduleMissingOnResume': false,
+              'databaseExpired': true,
+            };
+          }
 
+          // Both checks fail open on a transient RPC error (see
+          // TodoAccessService), so a flaky connection can no longer be
+          // mistaken for "module missing" and sign the user out — which is
+          // exactly what the previous `todoInstalled = false` default did
+          // on every dropped request.
+
+          final accessService = TodoAccessService();
+          final todoInstalled = await accessService.isTodoModuleInstalled();
+          final accessDenial = todoInstalled
+              ? await accessService.checkUserAccess()
+              : null;
+
+          if (todoInstalled && accessDenial == null) {
+            final sessionService = SessionService.instance;
+            final currentSession = await OdooSessionManager.getCurrentSession();
+
+            if (currentSession != null) {
+              await sessionService.storeAccount(
+                currentSession,
+                currentSession.password,
+                markAsCurrent: true,
+              );
+            }
+          } else {
+            // Both module-missing and portal/no-access are undone right
+            // here rather than left for a dialog button to do later —
+            // otherwise `isLoggedIn` stays true in prefs and every
+            // subsequent app start re-hits and re-shows the same failure
+            // forever with nothing the user can do about it.
+            await OdooSessionManager.logout();
+            signedOut = true;
+            if (!todoInstalled) {
+              moduleMissingOnResume = true;
+            } else if (accessDenial != null) {
+              TodoAccessService.setPendingSignOutMessage(accessDenial.message);
+            }
+          }
+        } catch (_) {
+          // The session could not be reached at all — send the user to the
+          // server-setup screen to retry rather than signing them out.
+          forceServerSetup = true;
+        }
       }
     }
 
     return {
-      'isLoggedIn': isLoggedIn && sessionValid,
+      'isLoggedIn': isLoggedIn && sessionValid && !signedOut,
       'biometricEnabled': biometricEnabled,
-      'todoInstalled': todoInstalled,
+      'forceServerSetup': forceServerSetup,
+      'moduleMissingOnResume': moduleMissingOnResume,
+      'databaseExpired': false,
     };
   }
 
@@ -150,19 +148,34 @@ class _AppEntryState extends State<AppEntry> {
           return const Scaffold(body: Center(child: LoadingIndicator()));
         }
 
-        if (!snapshot.hasData) {
+        if (snapshot.hasError || snapshot.data == null) {
           return const ServerSetupScreen();
         }
 
-        final isLoggedIn = snapshot.data!['isLoggedIn'] as bool;
-        final biometricEnabled = snapshot.data!['biometricEnabled'] as bool;
-        final todoInstalled = snapshot.data!['todoInstalled'] as bool? ?? false;
+        final data = snapshot.data!;
+        final isLoggedIn = data['isLoggedIn'] as bool;
+        final biometricEnabled = data['biometricEnabled'] as bool;
+        final forceServerSetup = data['forceServerSetup'] as bool;
+        final moduleMissingOnResume = data['moduleMissingOnResume'] as bool;
+        final databaseExpired = data['databaseExpired'] as bool;
+
+        if (forceServerSetup) {
+          return const ServerSetupScreen();
+        }
+
+        // Already signed out in `_checkAuthStatus`; the screen only needs to
+        // say why.
+        if (databaseExpired) {
+          return const ServerSetupScreen(
+            initialError: DatabaseExpiredException.message,
+          );
+        }
 
         final biometricContext = BiometricContextService();
         final shouldSkipBiometric =
             widget.skipBiometric || biometricContext.shouldSkipBiometric;
 
-        if (biometricEnabled && isLoggedIn && !shouldSkipBiometric) {
+        if (isLoggedIn && biometricEnabled && !shouldSkipBiometric) {
           return AppLockScreen(
             onAuthenticationSuccess: () {
               Navigator.pushReplacement(
@@ -172,24 +185,26 @@ class _AppEntryState extends State<AppEntry> {
             },
           );
         }
-        if (isLoggedIn && !todoInstalled && !_handledMissingModule) {
-          _handledMissingModule = true;
 
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            if (!mounted) return;
-            await OdooSessionManager.logout();
-            if (!mounted) return;
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (_) => const ServerSetupScreen()),
-              (_) => false,
-            );
-            showModuleMissingDialog(context);
-          });
+        // The account was already signed out in `_checkAuthStatus` above —
+        // this dialog is just a notification, so its own button only needs
+        // to close it, not sign anything out or navigate itself. The old
+        // version pushed a fresh ServerSetupScreen from a post-frame
+        // callback *and* returned one, briefly stacking two of them.
+        if (moduleMissingOnResume) {
+          if (!_moduleDialogShown) {
+            _moduleDialogShown = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) showModuleMissingDialog(context);
+            });
+          }
+          return const ServerSetupScreen();
         }
+
         if (isLoggedIn) {
           return BottomNavig();
         }
+
         return const ServerSetupScreen();
       },
     );

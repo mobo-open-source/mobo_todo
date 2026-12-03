@@ -6,8 +6,18 @@ import 'package:odoo_rpc/odoo_rpc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import '../models/appsession.dart';
+import '../utils/database_expiry.dart';
 import 'secure_storage_service.dart';
 import 'connectivity_service.dart';
+import 'connectivity_status.dart';
+
+/// Possible outcomes of a login attempt.
+///
+/// [twoFactorEnabled] is deliberately a result rather than an exception: the
+/// credentials were accepted, the server is simply asking for a second
+/// factor, and every caller has to route to the TOTP screen instead of
+/// showing an error.
+enum LoginStatus { success, twoFactorEnabled, failed }
 
 /// Static manager class for handling raw Odoo sessions and RPC clients.
 class OdooSessionManager {
@@ -78,6 +88,9 @@ class OdooSessionManager {
 
   /// Determines if an error is network-related or temporary.
   static bool _isRetryableError(Object e) {
+    // A definite answer from the server, not a hiccup: asking again can only
+    // get the same one.
+    if (e is DatabaseExpiredException) return false;
     if (e is SocketException) return true;
     if (e is TimeoutException) return true;
     if (e is http.ClientException) return true;
@@ -175,8 +188,71 @@ class OdooSessionManager {
       _lastAuthTime = DateTime.now();
       ConnectivityService.instance.setCurrentServerUrl(saved.serverUrl);
 
+      // Sessions stored before the version was persisted have none, and
+      // every version check would read them as 0 forever. Asked for once,
+      // then saved, so this costs a single call on the first launch after
+      // updating and nothing afterwards.
+      if (saved.odooSession.serverVersion.isEmpty && !_serverVersionRepaired) {
+        _serverVersionRepaired = true;
+        final repaired = await _repairServerVersion(saved);
+        if (repaired != null) {
+          _cachedSession = repaired;
+          _client = OdooClient(
+            repaired.serverUrl,
+            sessionId: repaired.odooSession,
+          );
+          return repaired;
+        }
+      }
+
       return saved;
     } catch (e) {
+      return null;
+    }
+  }
+
+  /// Attempted at most once per run, successful or not, so an unreachable
+  /// server does not mean a request on every session read.
+  static bool _serverVersionRepaired = false;
+
+  /// Reads the server's version for a session that was saved without one.
+  static Future<AppSessionData?> _repairServerVersion(
+    AppSessionData session,
+  ) async {
+    try {
+      final client = OdooClient(
+        session.serverUrl,
+        sessionId: session.odooSession,
+      );
+      final info = await client.callRPC(
+        '/web/session/get_session_info',
+        'call',
+        {},
+      );
+      final version = info?['server_version']?.toString() ?? '';
+      if (version.isEmpty) return null;
+
+      final previous = session.odooSession;
+      final repaired = session.copyWith(
+        odooSession: OdooSession(
+          id: previous.id,
+          userId: previous.userId,
+          partnerId: previous.partnerId,
+          companyId: previous.companyId,
+          allowedCompanies: previous.allowedCompanies,
+          userLogin: previous.userLogin,
+          userName: previous.userName,
+          userLang: previous.userLang,
+          userTz: previous.userTz,
+          isSystem: previous.isSystem,
+          dbName: previous.dbName,
+          serverVersion: version,
+        ),
+      );
+      await repaired.saveToPrefs();
+      return repaired;
+    } catch (_) {
+      // Left as it was; the next successful login records it anyway.
       return null;
     }
   }
@@ -187,16 +263,20 @@ class OdooSessionManager {
   }
 
   /// Performs login against the Odoo server and saves the resulting session.
-  static Future<bool> loginAndSaveSession({
+  static Future<LoginStatus> loginAndSaveSession({
     required String serverUrl,
     required String database,
     required String userLogin,
     required String password,
     String? sessionId,
     String? serverVersion,
+
+    // True when the caller completed a second factor to obtain this
+    // session. Recorded on the session so it is never later refreshed by
+    // replaying the password, which cannot work for such an account.
+    bool usesTwoFactor = false,
     bool autoLoadCompanies = true,
   }) async {
-    // Validate inputs
     if (serverUrl.isEmpty || database.isEmpty || userLogin.isEmpty) {
       throw Exception('Invalid login parameters');
     }
@@ -214,12 +294,11 @@ class OdooSessionManager {
         await session.saveToPrefs();
         ConnectivityService.instance.setCurrentServerUrl(session.serverUrl);
         _onSessionUpdated?.call(session);
-        return true;
+        return LoginStatus.success;
       }
-      return false;
+      return LoginStatus.failed;
     }
 
-    // Normalize server URL
     String normalizedUrl = serverUrl.trim();
     if (!normalizedUrl.startsWith('http://') &&
         !normalizedUrl.startsWith('https://')) {
@@ -271,7 +350,7 @@ class OdooSessionManager {
           if (sessionInfo == null ||
               sessionInfo['uid'] == null ||
               sessionInfo['uid'] == false) {
-            return false;
+            return LoginStatus.failed;
           }
 
           odooSession = OdooSession(
@@ -302,6 +381,14 @@ class OdooSessionManager {
             userLogin,
             password,
           );
+
+          // The first thing once the password is accepted — the server only
+          // reveals the expiry to an authenticated user — and ahead of
+          // everything below that saves or caches this account. Nothing has
+          // been committed yet, so refusing here leaves nothing to undo.
+          if (await DatabaseExpiry.isExpired(client)) {
+            throw const DatabaseExpiredException();
+          }
         }
 
         List<int> allowedCompanyIds = [];
@@ -340,6 +427,7 @@ class OdooSessionManager {
           expiresAt: DateTime.now().add(const Duration(hours: 24)),
           selectedCompanyId: selectedCompanyId,
           allowedCompanyIds: allowedCompanyIds,
+          usesTwoFactor: usesTwoFactor,
         );
 
         await sessionData.saveToPrefs();
@@ -355,8 +443,12 @@ class OdooSessionManager {
         ConnectivityService.instance.setCurrentServerUrl(normalizedUrl);
         _onSessionUpdated?.call(sessionData);
 
-        return true;
+        return LoginStatus.success;
       } catch (e) {
+        // Ahead of every classification below: its text mentions the
+        // database, and it must neither be retried nor reported as `failed`.
+        if (e is DatabaseExpiredException) rethrow;
+
         // Handle HTML response error
         if (e is FormatException && e.toString().contains('<html>')) {
           throw Exception(
@@ -366,23 +458,34 @@ class OdooSessionManager {
 
         final errorStr = e.toString().toLowerCase();
 
-        // Handle 2FA/TOTP errors - these must be rethrown so LoginProvider can handle them
-        if (errorStr.contains('two factor') ||
-            errorStr.contains('2fa') ||
-            errorStr.contains('totp')) {
-          rethrow;
-        }
+        // A 2FA-protected account is reported as its own outcome rather than
+        // rethrown: the credentials were accepted, so every caller has to
+        // route to the TOTP screen instead of treating this as a failure.
+        // The null-typed cast failure is how the RPC client surfaces it — it
+        // trips over the session map Odoo omits when it wants a second
+        // factor — and the exclusions keep an HTML error page or a gateway
+        // timeout from being mistaken for the same thing.
+        final isNullTypeParseFailure =
+            errorStr.contains("type 'null'") &&
+            (errorStr.contains('map<string') || errorStr.contains('subtype')) &&
+            !errorStr.contains('html') &&
+            !errorStr.contains('502') &&
+            !errorStr.contains('timeout');
 
-        // Special case for the "Null" cast error which often means authentication failed via oooo_rpc
-        if (errorStr.contains('null') && errorStr.contains('subtype')) {
-          rethrow;
+        if (isNullTypeParseFailure ||
+            errorStr.contains('two factor') ||
+            errorStr.contains('two-factor') ||
+            errorStr.contains('2fa') ||
+            errorStr.contains('totp') ||
+            errorStr.contains('token_expired')) {
+          return LoginStatus.twoFactorEnabled;
         }
 
         // Don't retry credential errors
         if (errorStr.contains('access denied') ||
             errorStr.contains('wrong login/password') ||
             errorStr.contains('invalid database')) {
-          return false;
+          return LoginStatus.failed;
         }
 
         // Retry on connection errors
@@ -396,11 +499,11 @@ class OdooSessionManager {
         if (e is NoInternetException || e is ServerUnreachableException) {
           rethrow;
         }
-        return false;
+        return LoginStatus.failed;
       }
     }
 
-    return false;
+    return LoginStatus.failed;
   }
 
   static Future<Map<String, dynamic>> _fetchUserCompanies(
@@ -480,15 +583,60 @@ class OdooSessionManager {
           password,
         );
 
+        // Ahead of everything that points this manager at the new account, so
+        // a refused account leaves the one that was active exactly as it was.
+        if (await DatabaseExpiry.isExpired(client)) {
+          throw const DatabaseExpiredException();
+        }
+
+        // Read before the session is published, because the access checks
+        // the add-account flow runs next go through callKwWithCompany —
+        // which, on a session with no companies of its own, falls back to
+        // the `selected_allowed_company_ids` preference. That preference
+        // still holds the *previous* account's companies, so the new user's
+        // very first calls were made naming companies they have no access
+        // to, and Odoo refused them. The refusal surfaced as "this user
+        // account does not have To-do access" for an account that logs in
+        // perfectly well on its own — the plain login path never hit it
+        // because loginAndSaveSession already fills these in here.
+        var allowedCompanyIds = <int>[];
+        int? selectedCompanyId;
+        try {
+          final userInfo = await _fetchUserCompanies(
+            client,
+            odooSession.userId,
+          );
+          final fetchedAllowed =
+              (userInfo['company_ids'] as List?)?.cast<int>() ?? [];
+          if (fetchedAllowed.isNotEmpty) {
+            selectedCompanyId = userInfo['company_id'] ?? fetchedAllowed.first;
+            allowedCompanyIds = fetchedAllowed;
+          }
+        } catch (_) {
+          // Left empty rather than guessed: an empty list sends no
+          // allowed_company_ids at all, which is the server's own default,
+          // where a wrong guess would deny the user outright.
+        }
+
         final sessionData = AppSessionData(
           odooSession: odooSession,
           password: password,
           serverUrl: normalizedUrl,
           database: database,
           expiresAt: DateTime.now().add(const Duration(hours: 24)),
+          selectedCompanyId: selectedCompanyId,
+          allowedCompanyIds: allowedCompanyIds,
         );
 
         _cachedSession = sessionData;
+        // Without these, getClientEnsured() — used by every RPC call,
+        // including the module and access checks the add-account flow runs
+        // right after this returns — would keep serving the previous
+        // account's still-fresh-by-cache-duration _client instead of the
+        // one just authenticated here, silently checking the wrong
+        // account until something else happened to reset _client.
+        _client = client;
+        _lastAuthTime = DateTime.now();
         ConnectivityService.instance.setCurrentServerUrl(normalizedUrl);
 
         final prefs = await SharedPreferences.getInstance();
@@ -497,6 +645,8 @@ class OdooSessionManager {
 
         return sessionData;
       } catch (e) {
+        if (e is DatabaseExpiredException) rethrow;
+
         if (e is FormatException && e.toString().contains('<html>')) {
           throw Exception(
             'Server returned HTML instead of JSON. Please check server URL.',
@@ -534,9 +684,50 @@ class OdooSessionManager {
     _onSessionUpdated?.call(newSession);
   }
 
+  /// Records a renamed user on the active session and returns the updated
+  /// session, or null when there is none.
+  ///
+  /// Unlike [updateSession] this leaves the client alone: a rename changes
+  /// nothing the server checks, so there is no reason to drop the cached
+  /// client and re-authenticate — which for a 2FA account would mean the
+  /// whole TOTP flow again. The name is not part of what
+  /// [AppSessionData.saveToPrefs] persists, so nothing is written here; the
+  /// stored account record carries it (see
+  /// `SessionService.updateCurrentUserIdentity`).
+  static Future<AppSessionData?> updateUserName(String userName) async {
+    final session = await getCurrentSession();
+    if (session == null) return null;
+
+    final previous = session.odooSession;
+    if (previous.userName == userName) return session;
+
+    final updated = session.copyWith(
+      odooSession: OdooSession(
+        id: previous.id,
+        userId: previous.userId,
+        partnerId: previous.partnerId,
+        companyId: previous.companyId,
+        allowedCompanies: previous.allowedCompanies,
+        userLogin: previous.userLogin,
+        userName: userName,
+        userLang: previous.userLang,
+        userTz: previous.userTz,
+        isSystem: previous.isSystem,
+        dbName: previous.dbName,
+        serverVersion: previous.serverVersion,
+      ),
+    );
+    _cachedSession = updated;
+    _onSessionUpdated?.call(updated);
+    return updated;
+  }
+
   /// Centralized error formatting logic ported from mobo_attendance
   static String formatError(dynamic error) {
     if (error == null) return 'Authentication failed.';
+    if (error is DatabaseExpiredException) {
+      return DatabaseExpiredException.message;
+    }
 
     final errorStr = error.toString().toLowerCase();
 
@@ -584,6 +775,19 @@ class OdooSessionManager {
     }
   }
 
+  /// Whether an expired session can be re-established on the user's behalf.
+  ///
+  /// Only from a password. A second factor cannot be replayed from stored
+  /// credentials: Odoo does not hand back a usable session for
+  /// `authenticate` alone on a TOTP account — the login is carried only as
+  /// far as the code prompt — so refreshing one would replace a working
+  /// session with one that cannot make a single RPC call, and persist it.
+  /// That is what made a 2FA account sign in fine but break on the next
+  /// restart, and stay broken. Such a session is left untouched so the user
+  /// can be sent back through the TOTP screen instead.
+  static bool canRefreshSilently(AppSessionData session) =>
+      !session.usesTwoFactor;
+
   static Future<bool> refreshSession() async {
     // Prevent concurrent refresh attempts
     if (_isRefreshing) {
@@ -597,6 +801,10 @@ class OdooSessionManager {
 
       if (session == null) {
         throw StateError('No Odoo session available. Please login.');
+      }
+
+      if (!canRefreshSilently(session)) {
+        return false;
       }
 
       try {
@@ -656,8 +864,22 @@ class OdooSessionManager {
     try {
       return await getClientEnsured();
     } catch (e) {
+      // Returning null hides why, and the callers that go on to use the
+      // client then fail on the null instead — which looks like an empty
+      // list, not a dropped connection. Said here so the offline state still
+      // hears about it.
+      if (ConnectivityStatus.isNetworkFailure(e)) {
+        ConnectivityStatus.instance.reportNetworkFailure();
+      }
       return null;
     }
+  }
+
+  /// One small, unauthenticated request, for [ConnectivityStatus] to check
+  /// the server can be reached. Goes through [callWithSession] like every
+  /// real request, so it meets the same conditions the screens will.
+  static Future<void> pingServer() async {
+    await safeCallRPC('/web/webclient/version_info', 'call', {});
   }
 
   static Future<OdooClient> getClientEnsured() async {
@@ -666,7 +888,6 @@ class OdooSessionManager {
       throw StateError('No Odoo session available. Please login.');
     }
 
-    // Check if session is expired
     if (session.isExpired) {
       final refreshed = await refreshSession();
       if (!refreshed) {
@@ -705,7 +926,6 @@ class OdooSessionManager {
       _client = client;
       _lastAuthTime = DateTime.now();
 
-      // Update session expiry locally
       final updatedSession = session.copyWith(
         expiresAt: DateTime.now().add(const Duration(hours: 24)),
       );
@@ -722,6 +942,24 @@ class OdooSessionManager {
 
   /// Execute action with auto session refresh on auth errors
   static Future<T> callWithSession<T>(
+    Future<T> Function(OdooClient client) action,
+  ) async {
+    // Every request reports how it went, which is what keeps the app's
+    // offline state (ConnectivityStatus) true: it is the only evidence that
+    // does not depend on guessing at a reachability probe.
+    try {
+      final result = await _callWithSession(action);
+      ConnectivityStatus.instance.reportReachable();
+      return result;
+    } catch (e) {
+      if (ConnectivityStatus.isNetworkFailure(e)) {
+        ConnectivityStatus.instance.reportNetworkFailure();
+      }
+      rethrow;
+    }
+  }
+
+  static Future<T> _callWithSession<T>(
     Future<T> Function(OdooClient client) action,
   ) async {
     final client = await getClientEnsured();
@@ -937,7 +1175,6 @@ class OdooSessionManager {
       finalAllowedIds.add(companyId);
     }
 
-    // Update session with new company info
     final updatedSession = session.copyWith(
       selectedCompanyId: companyId,
       allowedCompanyIds: finalAllowedIds,
@@ -966,6 +1203,22 @@ class OdooSessionManager {
 
   /// Call Odoo method with company context
   /// Automatically injects company_id and allowed_company_ids into the request context
+  /// Which companies a call made for [session] may name.
+  ///
+  /// A session's own companies, even when it has none. The stored fallback
+  /// is a global preference describing whichever account was saved last, so
+  /// consulting it for a session that simply has not loaded its companies
+  /// yet hands one account's calls another account's company ids — which
+  /// the server refuses. That is what made adding an account report "this
+  /// user account does not have To-do access" for an account that logs in
+  /// perfectly well on its own. Sending none instead lets Odoo apply the
+  /// user's own default, which is always right for them.
+  @visibleForTesting
+  static List<int> companyScopeFor(
+    AppSessionData? session, {
+    required List<int> storedFallback,
+  }) => session != null ? session.allowedCompanyIds : storedFallback;
+
   static Future<dynamic> callKwWithCompany(
     Map<String, dynamic> payload, {
     int? companyId,
@@ -991,21 +1244,28 @@ class OdooSessionManager {
     if (selectedCompany == null || allowed == null) {
       final session = await getCurrentSession();
       selectedCompany ??= session?.companyId ?? await getSelectedCompanyId();
-      allowed ??= session?.allowedCompanyIds.isNotEmpty == true
-          ? session!.allowedCompanyIds
-          : await getSelectedAllowedCompanyIds();
+
+      allowed ??= companyScopeFor(
+        session,
+        storedFallback: session == null
+            ? await getSelectedAllowedCompanyIds()
+            : const [],
+      );
     }
 
     if (selectedCompany != null) {
       ctx['company_id'] = selectedCompany;
 
-      // Ensure selected company is in allowed companies
-      List<int> finalAllowed = [...(allowed ?? [])];
-      if (!finalAllowed.contains(selectedCompany)) {
-        finalAllowed.add(selectedCompany);
-      }
-
-      ctx['allowed_company_ids'] = <int>{...finalAllowed}.toList();
+      // Odoo derives `env.company` from `allowed_company_ids[0]` and
+      // ignores the `company_id` context key for that purpose
+      // (`odoo/orm/environments.py` on 19, `odoo/api.py` on 16–18). Appending
+      // the selected company instead of putting it first means a user
+      // allowed e.g. [1, 3] who has selected company 3 would still run every
+      // request as `env.company = 1` — silently misrouting anything the
+      // server scopes to the active company (e.g. an employee-backed field
+      // computed against `env.company`).
+      final rest = <int>{...allowed}..remove(selectedCompany);
+      ctx['allowed_company_ids'] = <int>[selectedCompany, ...rest];
     }
 
     kwargs['context'] = ctx;

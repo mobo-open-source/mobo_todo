@@ -6,8 +6,6 @@ import 'package:mobo_todo/features/login/models/account_entity.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 
-
-
 class IsarDatabase {
   IsarDatabase._();
   static Isar? _instance;
@@ -17,7 +15,13 @@ class IsarDatabase {
 
     final dir = await getApplicationDocumentsDirectory();
     _instance = await Isar.open(
-      [CompanyEntitySchema, AccountEntitySchema, UserProfileSchema, SignedAccountSchema, SignedAccountListingSchema],
+      [
+        CompanyEntitySchema,
+        AccountEntitySchema,
+        UserProfileSchema,
+        SignedAccountSchema,
+        SignedAccountListingSchema,
+      ],
       directory: dir.path,
       inspector: false,
     );

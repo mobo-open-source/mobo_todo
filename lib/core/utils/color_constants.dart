@@ -1,19 +1,49 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
+/// Legacy colour constants, kept because ~24 screens still reference them.
+///
+/// Every token here now *forwards* to the style-guide palette in [AppTheme]
+/// (§1) instead of carrying its own value, so the screens that have not been
+/// converted yet still render the right colours. Notably `primaryRed` was
+/// `#BE3456` — a near-miss of the brand `#C03355` — which put every screen
+/// using it slightly off-brand.
+///
+/// Prefer [AppTheme] / [StatusColors] directly in new code; this class is a
+/// migration shim, not a second palette.
+@Deprecated(
+  'Use AppTheme and StatusColors instead — see the UI style guide §1.',
+)
 class ColorConstants {
+  /// Brand colour. Was `#BE3456`; now the guide's `#C03355`.
+  static const Color primaryRed = AppTheme.primaryColor;
 
+  static const Color mainWhite = AppTheme.white;
+  static const Color mainBlack = AppTheme.dark;
 
-static const Color primaryRed = Color(0xFFBE3456);
-static const Color mainWhite = Colors.white;
-static const Color mainBlack = Colors.black;
-static const Color textFieldFillColor = Color(0xfff8fafb);
-static const Color mainGrey = Colors.grey;
-static const Color mainRed = Colors.red;
-static const Color balck87 = Colors.black87;
-static  Color backgroundWhite = Colors.grey.shade50;
-static  Color Grey800 = Color.fromARGB(250, 48, 48, 48);
-static Color grey900 = Colors.grey.shade900;
-static Color grey100 = Colors.grey.shade100;
-static Color grey300 = Colors.grey.withOpacity(.1);
+  /// Text-field fill (§6).
+  static const Color textFieldFillColor = AppTheme.inputFill;
 
+  /// Secondary/meta text (§1) rather than raw `Colors.grey`.
+  static const Color mainGrey = AppTheme.textSecondary;
+
+  /// Destructive/error — the semantic red, not `Colors.red`.
+  static const Color mainRed = StatusColors.statusRed;
+
+  static const Color balck87 = AppTheme.textPrimary;
+
+  /// Scaffold background (light).
+  static const Color backgroundWhite = AppTheme.scaffoldBackground;
+
+  /// Dark card surface (§1).
+  static const Color Grey800 = AppTheme.darkSurface;
+
+  static const Color grey900 = AppTheme.darkScaffoldBackground;
+
+  /// Generic light background.
+  static const Color grey100 = AppTheme.lightGrey;
+
+  /// Hairline/divider.
+  static const Color grey300 = AppTheme.divider;
 }

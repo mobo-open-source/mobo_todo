@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'dart:io';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:dots_indicator/dots_indicator.dart';
@@ -18,9 +17,9 @@ class GetStartedScreen extends StatefulWidget {
 class _GetStartedScreenState extends State<GetStartedScreen> {
   late final List<Map<String, String>> onboardingData = [
     {
-      'image': Platform.isIOS 
+      'image': Platform.isIOS
           ? "assets/getStarted/get-started-ios-01.jpg"
-          : "assets/getStarted/get-started-android-01 (1).jpg",
+          : "assets/getStarted/get-started-android-01.jpg",
       'title': 'Manage your tasks easily',
       'description':
           "Handle all your daily work smoothly with a simple and easy-to-use task management system.",
@@ -47,7 +46,6 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
   Future<void> _markGetStartedSeen() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('hasSeenGetStarted', true);
-
   }
 
   @override

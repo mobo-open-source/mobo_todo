@@ -3,11 +3,7 @@ class TaskTag {
   final String name;
   final int color;
 
-  TaskTag({
-    required this.id,
-    required this.name,
-    required this.color,
-  });
+  TaskTag({required this.id, required this.name, required this.color});
 
   factory TaskTag.fromJson(Map<String, dynamic> json) {
     return TaskTag(
@@ -18,10 +14,6 @@ class TaskTag {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'color': color,
-    };
+    return {'id': id, 'name': name, 'color': color};
   }
 }

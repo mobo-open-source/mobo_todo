@@ -35,8 +35,12 @@
 	</dict>
 	<key>NSBiometricUsageDescription</key>
 	<string>We use biometric authentication (Touch ID or Face ID) to securely access your account</string>
+	<key>NSCameraUsageDescription</key>
+	<string>We need access to your camera so you can take a photo for your profile picture.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>We use Face ID to securely authenticate your login and protect your account</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>We need access to your photo library so you can choose a photo for your profile picture.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
