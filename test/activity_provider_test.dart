@@ -25,19 +25,25 @@ void main() {
 
     test('clearProvider should reset state and notify listeners', () {
       provider.activityUser.add(UserModel(id: 1, name: 'User 1'));
-      provider.activity.add(ActivityModel(
+      provider.activity.add(
+        ActivityModel(
+          id: 1,
+          summary: 'A1',
+          resName: 'Name',
+          dateDeadline: '2024-01-01',
+          state: 'todo',
+          activityTypeId: [1, 'Type'],
+          note: '',
+          userId: [1, 'User'],
+          createDate: '2024-01-01',
+          writeDate: '2024-01-01',
+        ),
+      );
+      provider.selecteActivity = ActivityTypeModel(
         id: 1,
-        summary: 'A1',
-        resName: 'Name',
-        dateDeadline: '2024-01-01',
-        state: 'todo',
-        activityTypeId: [1, 'Type'],
-        note: '',
-        userId: [1, 'User'],
-        createDate: '2024-01-01',
-        writeDate: '2024-01-01',
-      ));
-      provider.selecteActivity = ActivityTypeModel(id: 1, name: 'Type 1', icon: 'icon');
+        name: 'Type 1',
+        icon: 'icon',
+      );
       provider.userQuery = 'user';
       provider.activityQuery = 'act';
 

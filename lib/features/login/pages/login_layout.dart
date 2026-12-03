@@ -36,7 +36,6 @@ class LoginLayout extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isDark ? Colors.grey[950] : Colors.grey[50],
                 image: DecorationImage(
-                  ///set your login image
                   image: AssetImage('assets/images/loginbg.png'),
                   fit: BoxFit.cover,
                   colorFilter: ColorFilter.mode(
@@ -147,17 +146,27 @@ class LoginLayout extends StatelessWidget {
     );
   }
 
-  // Build app header (Sales App + logo at top)
+  /// App header: the logo and app name at the top.
   Widget _buildAppHeader() {
+    // Aligned on the text's baseline rather than by centring boxes: the
+    // text's line box includes descender space, so centring put the icon
+    // lower than the letters. The letters are ~22px tall at 28px, the icon
+    // 28px, so letting the icon run 3px below the baseline centres it on them.
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        SvgPicture.asset(
-          "assets/images/app-logo/todo-icon.svg",
-          width: 28,
-          height: 28,
-          fit: BoxFit.fitWidth,
-          color: Colors.white,
+        Baseline(
+          baseline: 27,
+          baselineType: TextBaseline.alphabetic,
+          child: SvgPicture.asset(
+            "assets/images/app-logo/todo-icon.svg",
+            width: 28,
+            height: 22,
+            fit: BoxFit.fitWidth,
+            color: Colors.white,
+          ),
         ),
         const SizedBox(width: 12),
         Text(
@@ -172,7 +181,7 @@ class LoginLayout extends StatelessWidget {
     );
   }
 
-  // Build sign in header (centered)
+  /// Sign-in header, centred.
   Widget _buildSignInHeader() {
     return Column(
       children: [
@@ -203,7 +212,7 @@ class LoginLayout extends StatelessWidget {
   }
 }
 
-// Common text field builder for login screens
+/// Text field shared by the login screens.
 class LoginTextField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
@@ -274,11 +283,6 @@ class LoginTextField extends StatelessWidget {
           padding: const EdgeInsets.all(15),
           child: SizedBox(child: HugeIcon(icon: prefixIcon, size: 20)),
         ),
-        // prefixIconColor: WidgetStateColor.resolveWith(
-        //   (states) => states.contains(WidgetState.disabled)
-        //       ? Colors.black26
-        //       : Colors.black54,
-        // ),
         suffixIcon: hasError
             ? Icon(Icons.error_outline, color: Colors.red, size: 20)
             : suffixIcon,
@@ -297,7 +301,7 @@ class LoginTextField extends StatelessWidget {
   }
 }
 
-// Common dropdown field builder for login screens
+/// Dropdown field shared by the login screens.
 class LoginDropdownField extends StatefulWidget {
   final String hint;
   final String? value;
@@ -333,7 +337,6 @@ class _LoginDropdownFieldState extends State<LoginDropdownField> {
   }
 
   Future<void> _handleMenuOpen(BuildContext context) async {
-    // Close keyboard immediately
     FocusScope.of(context).unfocus();
 
     // Wait for keyboard to close, then open dropdown
@@ -348,7 +351,6 @@ class _LoginDropdownFieldState extends State<LoginDropdownField> {
     if (uniqueItems.isEmpty) return;
     if (_overlayEntry != null) return; // already open
 
-    // Calculate field width
     final renderBox = context.findRenderObject() as RenderBox?;
     final fieldWidth =
         renderBox?.size.width ?? (MediaQuery.of(context).size.width - 48);
@@ -559,7 +561,7 @@ class _LoginDropdownFieldState extends State<LoginDropdownField> {
   }
 }
 
-// Common error display widget
+/// Error message shown on the login screens.
 class LoginErrorDisplay extends StatelessWidget {
   final String? error;
 
@@ -567,8 +569,12 @@ class LoginErrorDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
+    // A minimum rather than a fixed height: 40px keeps the sign-in button in
+    // the same place when there is no error, but a two- or three-line message
+    // (the network and server-configuration ones) has to be able to grow
+    // instead of overflowing the row.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         switchInCurve: Curves.easeOut,
@@ -601,7 +607,7 @@ class LoginErrorDisplay extends StatelessWidget {
   }
 }
 
-// URL text field with integrated protocol dropdown
+/// URL text field with an integrated protocol dropdown.
 class LoginUrlTextField extends StatefulWidget {
   final TextEditingController controller;
   final String hint;
@@ -616,7 +622,7 @@ class LoginUrlTextField extends StatefulWidget {
   final String selectedProtocol;
   final ValueChanged<String>? onProtocolChanged;
   final bool isLoading;
-  // Notifies parent when user typed/pasted a full URL with protocol (http/https)
+  /// Called when the user types or pastes a full URL including its protocol.
   final VoidCallback? onProtocolAutoDetected;
 
   const LoginUrlTextField({
@@ -678,7 +684,6 @@ class _LoginUrlTextFieldState extends State<LoginUrlTextField> {
       widget.onProtocolAutoDetected?.call();
       _isAdjustingText = true;
       try {
-        // Update protocol selector if different
         if (widget.onProtocolChanged != null &&
             widget.selectedProtocol != detectedProtocol) {
           widget.onProtocolChanged!(detectedProtocol);
@@ -699,7 +704,6 @@ class _LoginUrlTextFieldState extends State<LoginUrlTextField> {
   }
 
   Future<void> _handleProtocolMenuOpen(BuildContext context) async {
-    // Close keyboard immediately
     FocusScope.of(context).unfocus();
 
     // Wait for keyboard to close, then open dropdown
@@ -752,8 +756,6 @@ class _LoginUrlTextFieldState extends State<LoginUrlTextField> {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
-      // onTapOutside: (event) {
-      // },
       cursorColor: Colors.black,
       style: GoogleFonts.manrope(
         fontSize: 14,

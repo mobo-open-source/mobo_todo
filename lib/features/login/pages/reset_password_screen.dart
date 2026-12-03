@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -8,15 +7,16 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../../shared/widgets/loaders/loading_widget.dart';
 import '../../../core/services/reset_password_service.dart';
 
+/// Screen that accepts the user's email address and requests a password-reset
+/// link from the Odoo server via [ResetPasswordService].
 class ResetPasswordScreen extends StatefulWidget {
+  /// The server URL forwarded from the login flow, used by [ResetPasswordService].
   final String? url;
+
+  /// The database name forwarded from the login flow.
   final String? database;
 
-  const ResetPasswordScreen({
-    super.key,
-    this.url,
-    this.database,
-  });
+  const ResetPasswordScreen({super.key, this.url, this.database});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -40,27 +40,25 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   @override
   void initState() {
     super.initState();
-
     _successAnimationController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
 
-    _successFadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _successAnimationController,
-      curve: Curves.easeInOut,
-    ));
+    _successFadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _successAnimationController,
+        curve: Curves.easeInOut,
+      ),
+    );
 
-    _successSlideAnimation = Tween<Offset>(
-      begin: const Offset(0.0, 0.3),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _successAnimationController,
-      curve: Curves.easeOutBack,
-    ));
+    _successSlideAnimation =
+        Tween<Offset>(begin: const Offset(0.0, 0.3), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _successAnimationController,
+            curve: Curves.easeOutBack,
+          ),
+        );
   }
 
   @override
@@ -73,8 +71,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   Future<void> _sendResetEmail() async {
     FocusScope.of(context).unfocus();
 
-
-
     setState(() {
       _shouldValidate = true;
       _errorMessage = null;
@@ -82,14 +78,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
     });
 
     final formValid = _formKey.currentState?.validate() ?? false;
-
     setState(() {
-      _emailHasError = _emailController.text.trim().isEmpty ||
+      _emailHasError =
+          _emailController.text.trim().isEmpty ||
           !ResetPasswordService.isValidEmail(_emailController.text.trim());
     });
 
     if (!formValid) {
-
       await HapticFeedback.lightImpact();
       return;
     }
@@ -99,8 +94,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
     });
 
     try {
-
-
       final result = await ResetPasswordService.sendResetPasswordEmail(
         serverUrl: widget.url ?? '',
         database: widget.database ?? '',
@@ -110,7 +103,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
       if (!mounted) return;
 
       if (result['success'] == true) {
-
         setState(() {
           _successMessage = result['message'];
           _errorMessage = null;
@@ -118,19 +110,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
         _successAnimationController.forward();
         await HapticFeedback.selectionClick();
       } else if (result['requiresWebView'] == true) {
-
-        // Navigate to WebView for reCAPTCHA-enabled servers
         await HapticFeedback.lightImpact();
-        //   Navigator.push(
-        //     context,
-        //     MaterialPageRoute(
-        //       builder: (context) => WebViewScreen(
-        //         url: result['webViewUrl'],
-        //         title: 'Reset Password',
-        //       ),
-        //     ),
       } else {
-
         setState(() {
           _errorMessage = result['message'];
           _successMessage = null;
@@ -138,7 +119,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
         await HapticFeedback.heavyImpact();
       }
     } catch (e) {
-
       if (!mounted) return;
       setState(() {
         _errorMessage = 'An unexpected error occurred. Please try again.';
@@ -153,24 +133,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
       }
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final screenHeight = MediaQuery.of(context).size.height;
 
     return WillPopScope(
       onWillPop: () async => !_isLoading,
       child: Scaffold(
         body: Stack(
           children: [
-            // Background
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
                   color: isDark ? Colors.grey[950] : Colors.grey[50],
                   image: DecorationImage(
-                    ///set your login image
-                    image: AssetImage('assets/images/loginbg.png'),
+                    image: const AssetImage('assets/images/loginbg.png'),
                     fit: BoxFit.cover,
                     colorFilter: ColorFilter.mode(
                       isDark
@@ -183,7 +161,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
               ),
             ),
 
-            // Main content (perfectly centered like login page)
             LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
@@ -191,7 +168,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      // Ensure the content takes at least full viewport height for vertical centering
                       minHeight: constraints.maxHeight,
                     ),
                     child: Center(
@@ -201,11 +177,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Header
                             _buildHeader(),
                             const SizedBox(height: 48),
 
-                            // Success message (animated)
                             if (_successMessage != null)
                               AnimatedBuilder(
                                 animation: _successAnimationController,
@@ -220,7 +194,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                                 },
                               ),
 
-                            // Form or success state
                             if (_successMessage == null) ...[
                               _buildForm(),
                             ] else ...[
@@ -236,22 +209,20 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
               },
             ),
 
-            // Back button
             Positioned(
               top: 24,
               left: 0,
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  onTap:
-                      _isLoading ? null : () => Navigator.of(context).pop(),
+                  onTap: _isLoading ? null : () => Navigator.of(context).pop(),
                   borderRadius: BorderRadius.circular(32),
                   child: Container(
                     height: 64,
                     width: 64,
                     alignment: Alignment.center,
                     child: HugeIcon(
-                      icon:HugeIcons.strokeRoundedArrowLeft01,
+                      icon: HugeIcons.strokeRoundedArrowLeft01,
                       color: _isLoading ? Colors.white54 : Colors.white,
                       size: 24,
                     ),
@@ -268,8 +239,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   Widget _buildHeader() {
     return Column(
       children: [
-        HugeIcon(
-         icon: HugeIcons.strokeRoundedLockPassword,
+        const HugeIcon(
+          icon: HugeIcons.strokeRoundedLockPassword,
           color: Colors.white,
           size: 48,
         ),
@@ -316,7 +287,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Email field
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
@@ -333,7 +303,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
             },
             onChanged: (value) {
               setState(() {
-                _emailHasError = value.trim().isEmpty ||
+                _emailHasError =
+                    value.trim().isEmpty ||
                     !ResetPasswordService.isValidEmail(value.trim());
                 if (_errorMessage != null) {
                   _errorMessage = null;
@@ -353,9 +324,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                 fontWeight: FontWeight.w400,
                 color: Colors.black.withOpacity(.4),
               ),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: HugeIcon(icon:HugeIcons.strokeRoundedMail01),
+              prefixIcon: const Padding(
+                padding: EdgeInsets.all(15),
+                child: HugeIcon(icon: HugeIcons.strokeRoundedMail01),
               ),
               prefixIconColor: WidgetStateColor.resolveWith(
                 (states) => states.contains(WidgetState.disabled)
@@ -365,7 +336,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
               suffixIcon: Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: _emailHasError
-                    ? HugeIcon(icon:HugeIcons.strokeRoundedMail01, color: Colors.red, )
+                    ? HugeIcon(
+                        icon: HugeIcons.strokeRoundedMail01,
+                        color: Colors.red,
+                      )
                     : null,
               ),
               border: OutlineInputBorder(
@@ -374,8 +348,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
               ),
               filled: true,
               fillColor: Colors.white,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
               errorStyle: const TextStyle(color: Colors.white),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -389,7 +365,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
           ),
           const SizedBox(height: 24),
 
-          // Error message
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             height: _errorMessage != null ? 48 : 0,
@@ -399,8 +374,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Icon(Icons.error,
-                            color: Colors.white, size: 18),
+                        const Icon(Icons.error, color: Colors.white, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -420,7 +394,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
 
           const SizedBox(height: 24),
 
-          // Send reset email button
           SizedBox(
             height: 48,
             child: ElevatedButton(
@@ -480,11 +453,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.check_circle,
-            color: Colors.green,
-            size: 48,
-          ),
+          const Icon(Icons.check_circle, color: Colors.green, size: 48),
           const SizedBox(height: 16),
           Text(
             'Email Sent!',
@@ -529,10 +498,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
         ),
         child: Text(
           'Back to Login',
-          style: GoogleFonts.manrope(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
     );

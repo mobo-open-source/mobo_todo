@@ -14,20 +14,18 @@ class CustomSnackbar {
   }
 
   static void _showSnackBar(
-      BuildContext context,
-      String title,
-      String message,
-      SnackbarType type,
-      Duration duration,
-      ) {
+    BuildContext context,
+    String title,
+    String message,
+    SnackbarType type,
+    Duration duration,
+  ) {
     if (!context.mounted) {
-
       return;
     }
 
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) {
-
       return;
     }
 
@@ -36,6 +34,17 @@ class CustomSnackbar {
 
     messenger.clearSnackBars();
 
+    // Most screens that show this (the three bottom-nav tabs) host their own
+    // nested Scaffold with no bottomNavigationBar of its own — its bottom
+    // edge already sits flush against the real nav bar, since the outer
+    // Scaffold that owns it reserves that space. So a small fixed gap here
+    // is enough to clear the nav bar everywhere, rather than the old fixed
+    // 100, which cleared it by so much that the snackbar floated in the
+    // middle of the list instead of sitting just above it. Screens pushed
+    // full-screen (no nav bar below them) get the device's own bottom safe
+    // area added on top, so it doesn't sit flush against a home indicator.
+    final bottomSafeArea = MediaQuery.of(context).padding.bottom;
+
     messenger.showSnackBar(
       SnackBar(
         duration: duration,
@@ -43,10 +52,10 @@ class CustomSnackbar {
         backgroundColor: Colors.transparent,
         elevation: 0,
         dismissDirection: DismissDirection.horizontal,
-        margin: const EdgeInsets.only(
+        margin: EdgeInsets.only(
           left: 16,
           right: 16,
-          bottom: 100,
+          bottom: 16 + bottomSafeArea,
         ),
         content: _SnackBarContent(
           title: title,
@@ -66,37 +75,39 @@ class CustomSnackbar {
           icon: Icons.info_outline,
           iconColor: Colors.blue[300]!,
           iconBackgroundColor: Colors.blue.withValues(alpha: 0.2),
-          backgroundColor:
-          isDark ? const Color(0xFF2D3748) : const Color(0xFF4A5568),
+          backgroundColor: isDark
+              ? const Color(0xFF2D3748)
+              : const Color(0xFF4A5568),
         );
       case SnackbarType.success:
         return _SnackbarColors(
           icon: Icons.check_circle_outline,
           iconColor: Colors.green[300]!,
           iconBackgroundColor: Colors.green.withValues(alpha: 0.2),
-          backgroundColor:
-          isDark ? const Color(0xFF2D4A3D) : const Color(0xFF4A6B5A),
+          backgroundColor: isDark
+              ? const Color(0xFF2D4A3D)
+              : const Color(0xFF4A6B5A),
         );
       case SnackbarType.warning:
         return _SnackbarColors(
           icon: Icons.warning_outlined,
           iconColor: Colors.orange[300]!,
           iconBackgroundColor: Colors.orange.withValues(alpha: 0.2),
-          backgroundColor:
-          isDark ? const Color(0xFF4A3D2D) : const Color(0xFF6B5A4A),
+          backgroundColor: isDark
+              ? const Color(0xFF4A3D2D)
+              : const Color(0xFF6B5A4A),
         );
       case SnackbarType.error:
         return _SnackbarColors(
           icon: Icons.error_outline,
           iconColor: Colors.red[300]!,
           iconBackgroundColor: Colors.red.withValues(alpha: 0.2),
-          backgroundColor:
-          isDark ? const Color(0xFF4A2D2D) : const Color(0xFF6B4A4A),
+          backgroundColor: isDark
+              ? const Color(0xFF4A2D2D)
+              : const Color(0xFF6B4A4A),
         );
     }
   }
-
-  // ===== Helper methods (UNCHANGED) =====
 
   static void showSuccess(BuildContext context, String message) {
     show(
@@ -141,7 +152,7 @@ class CustomSnackbar {
       context: context,
       title: 'You are offline',
       message:
-      'No internet connection. Please check your Wi-Fi or mobile data.',
+          'No internet connection. Please check your Wi-Fi or mobile data.',
       type: SnackbarType.error,
       duration: const Duration(seconds: 5),
     );
@@ -152,7 +163,7 @@ class CustomSnackbar {
       context: context,
       title: 'Server unreachable',
       message:
-      'Cannot reach the server. Please verify the server URL and your network connection.',
+          'Cannot reach the server. Please verify the server URL and your network connection.',
       type: SnackbarType.error,
       duration: const Duration(seconds: 5),
     );
@@ -211,11 +222,7 @@ class _SnackBarContent extends StatelessWidget {
                 color: colors.iconBackgroundColor,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                colors.icon,
-                size: 16,
-                color: colors.iconColor,
-              ),
+              child: Icon(colors.icon, size: 16, color: colors.iconColor),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -240,8 +247,7 @@ class _SnackBarContent extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color:
-                      isDark ? Colors.grey[300] : Colors.grey[100],
+                      color: isDark ? Colors.grey[300] : Colors.grey[100],
                     ),
                   ),
                 ],
@@ -253,8 +259,7 @@ class _SnackBarContent extends StatelessWidget {
               child: Icon(
                 Icons.close,
                 size: 16,
-                color:
-                isDark ? Colors.grey[300] : Colors.grey[100],
+                color: isDark ? Colors.grey[300] : Colors.grey[100],
               ),
             ),
           ],

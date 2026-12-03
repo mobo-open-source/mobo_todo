@@ -1,9 +1,10 @@
-import 'dart:developer';
-
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provider.dart';
+import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 
-import 'package:mobo_todo/core/widget/snackbar.dart';
+import 'package:mobo_todo/shared/widgets/snackbars/custom_snackbar.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/personal_stages_model.dart';
 
 class PersonalStageProvider with ChangeNotifier {
@@ -57,15 +58,31 @@ class PersonalStageProvider with ChangeNotifier {
       await PersonalStages();
       initstage(personalStageId);
 
-      //   backgroundColor: Colors.green,
-      // Navigator.pushAndRemoveUntil(
-      //   context,
-      CustomSnackbar.showSuccess(
-        context,
-        "Personal stage successfully updated",
-      );
+      // A stage change moves the task between the Pending/Completed filters
+      // and shifts the dashboard counts, so both views are re-read — the
+      // write used to leave the list showing the task under its old stage.
+      if (context.mounted) {
+        await Future.wait([
+          context.read<TaskProvider>().fetchTasks(),
+          context.read<DashBoardProvider>().loadDashboard(context),
+        ]);
+      }
+
+      if (context.mounted) {
+        CustomSnackbar.showSuccess(
+          context,
+          "Personal stage successfully updated",
+        );
+      }
 
       notifyListeners();
-    } catch (e) {}
+    } catch (e) {
+      if (context.mounted) {
+        CustomSnackbar.showError(
+          context,
+          "Could not update the personal stage. Please try again.",
+        );
+      }
+    }
   }
 }

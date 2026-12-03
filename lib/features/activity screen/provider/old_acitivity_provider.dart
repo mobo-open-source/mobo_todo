@@ -1,27 +1,23 @@
 import 'dart:async';
-import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
-import 'package:mobo_todo/shared/widgets/snackbars/custom_snackbar.dart';
 import 'package:mobo_todo/features/activity%20screen/model/activity_model.dart';
+import 'package:mobo_todo/features/activity%20screen/provider/activity_views.dart';
 import 'package:mobo_todo/features/activity%20screen/service/activity_service.dart';
 
 class OldAcitivityProvider extends ChangeNotifier {
-  // State management
   bool _isLoading = false;
   bool _isCreating = false;
   bool _isUpdating = false;
   String? _error;
 
   ActivityService? _activityService;
-  // Activities data
   List<ActivityModel> _activities = [];
   List<ActivityModel> _allActivities = [];
   Map<String, int> _activitySummary = {};
 
-  // Cache for activity counts per record
+  /// Cached activity counts, keyed by `<resModel>_<resId>`.
   final Map<String, Map<String, int>> _activityCountCache = {};
-  // Getters
   bool get isLoading => _isLoading;
   bool get isCreating => _isCreating;
   bool get isUpdating => _isUpdating;
@@ -35,7 +31,7 @@ class OldAcitivityProvider extends ChangeNotifier {
     allActivities.clear();
   }
 
-  // Clear error
+  /// Clears the last error.
   void clearError() {
     _error = null;
     notifyListeners();
@@ -45,7 +41,7 @@ class OldAcitivityProvider extends ChangeNotifier {
     _activityService = service;
   }
 
-  // Get cached activity count for a record
+  /// The cached activity count for a record, if any.
   Map<String, int>? getCachedActivityCount({
     required int resId,
     required String resModel,
@@ -54,7 +50,7 @@ class OldAcitivityProvider extends ChangeNotifier {
     return _activityCountCache[key];
   }
 
-  // Fetch activities for a specific record
+  /// Fetches the activities of a specific record.
   Future<void> fetchActivities({
     required int resId,
     required String resModel,
@@ -67,7 +63,6 @@ class OldAcitivityProvider extends ChangeNotifier {
         resId: resId,
         resModel: resModel,
       );
-      // Update activity summary
       await _updateActivitySummary(resId: resId, resModel: resModel);
 
       _isLoading = false;
@@ -76,7 +71,6 @@ class OldAcitivityProvider extends ChangeNotifier {
       _error = 'Failed to load activities: ${e.toString()}';
       _isLoading = false;
       notifyListeners();
-
     }
   }
 
@@ -107,9 +101,6 @@ class OldAcitivityProvider extends ChangeNotifier {
         'args': [],
         'kwargs': {
           'domain': [
-            ['project_id', '=', false],
-            ['parent_id', '=', false],
-            ['display_in_project', '=', true],
             ['res_model', '=', 'project.task'],
             if (!isAdmin) ['user_id', '=', userId],
           ],
@@ -123,17 +114,21 @@ class OldAcitivityProvider extends ChangeNotifier {
             'activity_type_id',
             'state',
           ],
-          // 'limit': 20,
-          // 'order': 'date_deadline asc',
         },
       });
       _allActivities.clear();
 
       final activityList = activities as List;
-      _allActivities.addAll(activityList.map((e) => ActivityModel.fromJson(e)));
+      final todoIds = await ActivityService.todoTaskIds(
+        activityList.map<int>((e) => e['res_id'] as int),
+      );
+      _allActivities.addAll(
+        activityList
+            .where((e) => todoIds.contains(e['res_id']))
+            .map((e) => ActivityModel.fromJson(e)),
+      );
 
       notifyListeners();
-
 
       notifyListeners();
     } catch (e) {
@@ -141,7 +136,7 @@ class OldAcitivityProvider extends ChangeNotifier {
     }
   }
 
-  // Create a new activity
+  /// Creates a new activity.
   Future<bool> createActivity({
     required int resId,
     required String resModel,
@@ -159,29 +154,28 @@ class OldAcitivityProvider extends ChangeNotifier {
       await _activityService!.scheduleActivity(
         assignedUserId: userId,
         noteHtml: note,
-        // plannerUserId:,
-        // note: note,
-        // userId: userId,
-        // context: context,
         resId: resId,
         resModel: resModel,
         activityTypeId: activityTypeId,
         summary: summary,
         dateDeadline: dateDeadline,
       );
-      // Refresh activities after creation
 
       await fetchActivities(resId: resId, resModel: resModel);
-      Navigator.pop(context);
-      CustomSnackbar.showSuccess(context, "Activity created successfully");
-      // Clear cache for this record
       _clearCacheForRecord(resId: resId, resModel: resModel);
+      // ...and every other view of the same activity, or one scheduled
+      // here never shows up in the Activity tab.
+      await refreshActivityViews(context);
+
+      // No Navigator.pop or snackbar here: the Add Activity form owns both.
+      // This used to pop the top route itself, which stopped being the form
+      // once a loading dialog sat above it, and the snackbars were hosted
+      // by the Scaffold underneath the form, so they rendered out of sight.
       _isCreating = false;
       notifyListeners();
       return true;
     } catch (e) {
       _error = 'Failed to create activity: ${e.toString()}';
-      CustomSnackbar.showError(context, "Activity creating failed");
       _isCreating = false;
       notifyListeners();
 
@@ -189,11 +183,12 @@ class OldAcitivityProvider extends ChangeNotifier {
     }
   }
 
-  // Mark activity as done
+  /// Marks an activity as done.
   Future<bool> markActivityDone({
     required int activityId,
     required int resId,
     required String resModel,
+    BuildContext? context,
   }) async {
     try {
       _isUpdating = true;
@@ -204,8 +199,10 @@ class OldAcitivityProvider extends ChangeNotifier {
       // Clear cache for this record before refreshing
       _clearCacheForRecord(resId: resId, resModel: resModel);
 
-      // Refresh activities after marking as done
       await fetchActivities(resId: resId, resModel: resModel);
+      // ...and every other view of the same activity, or the Activity tab
+      // and the task list keep showing it as it was.
+      await refreshActivityViews(context);
 
       _isUpdating = false;
       notifyListeners();
@@ -218,27 +215,12 @@ class OldAcitivityProvider extends ChangeNotifier {
       return false;
     }
   }
-  // Update an activity
-  //   required int activityId,
-  //   required Map<String, dynamic> updates,
-  //   required int resId,
-  //   required String resModel,
-
-  //     await _activityService!.updateActivity(
-  //       activityId: activityId,
-  //       updates: updates,
-
-  //     // Refresh activities after update
-
-  //     // Clear cache for this record
-
-
-
-  // Delete an activity
+  /// Deletes an activity.
   Future<bool> deleteActivity({
     required int activityId,
     required int resId,
     required String resModel,
+    BuildContext? context,
   }) async {
     try {
       _isUpdating = true;
@@ -250,8 +232,15 @@ class OldAcitivityProvider extends ChangeNotifier {
       // Clear cache for this record before refreshing
       _clearCacheForRecord(resId: resId, resModel: resModel);
 
-      // Refresh activities after deletion
-      await fetchActivities(resId: resId, resModel: resModel);
+      // Not re-fetched: the dialog is about to close, and a re-fetch put its
+      // "Loading activities..." spinner on screen for the last moments it was
+      // visible. The dialog calls [forgetActivity] once it is gone.
+      // ...and every other view of the same activity, or the Activity tab
+      // and the task list keep showing it as it was. Not awaited, so the
+      // dialog closes as soon as the delete itself is done; the call reads
+      // its providers from [context] before its first await, while the dialog
+      // is still mounted.
+      unawaited(refreshActivityViews(context));
 
       _isUpdating = false;
       notifyListeners();
@@ -265,7 +254,15 @@ class OldAcitivityProvider extends ChangeNotifier {
     }
   }
 
-  // Get activity count for a record (with caching)
+  /// Drops one activity from the loaded list without a request. Called after
+  /// a delete, once the dialog showing the list has closed — doing it sooner
+  /// would flash the empty state while the dialog fades out.
+  void forgetActivity(int activityId) {
+    _activities = _activities.where((a) => a.id != activityId).toList();
+    notifyListeners();
+  }
+
+  /// The activity count for a record, served from cache when available.
   Future<Map<String, int>> getActivityCount({
     required int resId,
     required String resModel,
@@ -284,17 +281,15 @@ class OldAcitivityProvider extends ChangeNotifier {
         resModel: resModel,
       );
 
-      // Cache the result
       _activityCountCache[key] = summary;
 
       return summary;
     } catch (e) {
-
       return {'total': 0, 'overdue': 0, 'today': 0, 'planned': 0};
     }
   }
 
-  // Update activity summary for current activities
+  /// Refreshes the activity summary of the current activities.
   Future<void> _updateActivitySummary({
     required int resId,
     required String resModel,
@@ -305,28 +300,51 @@ class OldAcitivityProvider extends ChangeNotifier {
         resModel: resModel,
       );
 
-      // Update cache
       final key = '${resModel}_$resId';
       _activityCountCache[key] = _activitySummary;
-    } catch (e) {
-
-    }
+    } catch (e) {}
   }
 
-  // Clear cache for a specific record
+  /// Bumped every time a cached activity count is dropped.
+  ///
+  /// The badge on each task card reads its count once, when it is first
+  /// built, and otherwise only reloads when the user changes something
+  /// through that badge's own overlay. An activity completed or cancelled
+  /// from the Activity tab is invisible to it, so it keeps showing a count
+  /// that is no longer true. Watching this counter gives it the signal it
+  /// was missing — see `EnhancedActivityIcon`.
+  int _countRevision = 0;
+  int get countRevision => _countRevision;
+
+  /// Drops the cached data of a specific record.
   void _clearCacheForRecord({required int resId, required String resModel}) {
     final key = '${resModel}_$resId';
     _activityCountCache.remove(key);
-
-  }
-
-  // Clear all cached data
-  void clearCache() {
-    _activityCountCache.clear();
+    _countRevision++;
     notifyListeners();
   }
 
-  // Get activity types (cached)
+  /// Drops every cached count, e.g. after an activity was changed somewhere
+  /// that does not know which record it belonged to.
+  ///
+  /// The revision is bumped even when the cache is already empty. A badge
+  /// holds its last count in its own state, not here, so "nothing cached"
+  /// does not mean "nothing stale" — and a missed reload is the bug this
+  /// exists to prevent, where an unnecessary one costs a cheap refetch.
+  void clearAllCounts() {
+    _activityCountCache.clear();
+    _countRevision++;
+    notifyListeners();
+  }
+
+  /// Drops all cached data.
+  void clearCache() {
+    _activityCountCache.clear();
+    _countRevision++;
+    notifyListeners();
+  }
+
+  /// Activity types, cached after the first fetch.
   List<Map<String, dynamic>>? _activityTypes;
 
   Future<List<Map<String, dynamic>>> getActivityTypes() async {
@@ -338,12 +356,11 @@ class OldAcitivityProvider extends ChangeNotifier {
       _activityTypes = await _activityService!.getActivityTypes();
       return _activityTypes!;
     } catch (e) {
-
       return [];
     }
   }
 
-  // Get users (cached)
+  /// Users, cached after the first fetch.
   List<Map<String, dynamic>>? _users;
 
   Future<List<Map<String, dynamic>>> getUsers() async {
@@ -355,12 +372,11 @@ class OldAcitivityProvider extends ChangeNotifier {
       _users = await _activityService!.getUsers();
       return _users!;
     } catch (e) {
-
       return [];
     }
   }
 
-  // Reset provider state
+  /// Resets the provider to its initial state.
   void reset() {
     _activities = [];
     _activitySummary = {};

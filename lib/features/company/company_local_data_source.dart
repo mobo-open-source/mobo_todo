@@ -2,7 +2,6 @@ import 'package:isar_community/isar.dart';
 import 'package:mobo_todo/features/company/company_entity.dart';
 import 'package:mobo_todo/features/company/isar_database.dart';
 
-
 class CompanyLocalDataSource {
   const CompanyLocalDataSource();
 

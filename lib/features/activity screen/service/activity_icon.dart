@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:mobo_todo/features/activity%20screen/provider/activity_provider.dart';
 
 import 'package:odoo_rpc/odoo_rpc.dart';
@@ -8,7 +9,7 @@ class ActivityIcon extends StatelessWidget {
   final String? activityType;
   final String? activityState;
   final bool filled;
-  final bool isLabel; 
+  final bool isLabel;
   final double radius;
   final double size;
 
@@ -17,35 +18,44 @@ class ActivityIcon extends StatelessWidget {
     this.activityType,
     this.activityState,
     this.filled = false,
-    this.isLabel = false, 
+    this.isLabel = false,
     this.size = 17,
     this.radius = 14,
   });
 
   @override
   Widget build(BuildContext context) {
-    IconData icon = Icons.access_time; // Default icon
-    
+    IconData icon = Icons.access_time;
+
     // Make activity type comparison case-insensitive and more flexible
     final activityTypeLower = activityType?.toLowerCase() ?? '';
-    
-    if (activityTypeLower.contains('email') || activityTypeLower.contains('mail')) {
+
+    if (activityTypeLower.contains('email') ||
+        activityTypeLower.contains('mail')) {
       icon = Icons.email_outlined;
-    } else if (activityTypeLower.contains('call') || activityTypeLower.contains('phone')) {
+    } else if (activityTypeLower.contains('call') ||
+        activityTypeLower.contains('phone')) {
       icon = Icons.phone_outlined;
-    } else if (activityTypeLower.contains('meeting') || activityTypeLower.contains('appointment')) {
+    } else if (activityTypeLower.contains('meeting') ||
+        activityTypeLower.contains('appointment')) {
       icon = Icons.event_outlined;
-    } else if (activityTypeLower.contains('to-do') || activityTypeLower.contains('todo') || activityTypeLower.contains('task')) {
+    } else if (activityTypeLower.contains('to-do') ||
+        activityTypeLower.contains('todo') ||
+        activityTypeLower.contains('task')) {
       icon = Icons.check_outlined;
-    } else if (activityTypeLower.contains('upload') || activityTypeLower.contains('document')) {
+    } else if (activityTypeLower.contains('upload') ||
+        activityTypeLower.contains('document')) {
       icon = Icons.upload_file_outlined;
-    } else if (activityTypeLower.contains('exception') || activityTypeLower.contains('error')) {
+    } else if (activityTypeLower.contains('exception') ||
+        activityTypeLower.contains('error')) {
       icon = Icons.warning_outlined;
-    } else if (activityTypeLower.contains('follow') || activityTypeLower.contains('quote')) {
+    } else if (activityTypeLower.contains('follow') ||
+        activityTypeLower.contains('quote')) {
       icon = Icons.refresh_outlined;
     } else if (activityTypeLower.contains('demo')) {
       icon = Icons.video_call_outlined;
-    } else if (activityTypeLower.contains('upsell') || activityTypeLower.contains('order')) {
+    } else if (activityTypeLower.contains('upsell') ||
+        activityTypeLower.contains('order')) {
       icon = Icons.bar_chart_outlined;
     } else {
       // Fallback to exact string matching for backward compatibility
@@ -86,49 +96,52 @@ class ActivityIcon extends StatelessWidget {
       }
     }
 
-    Color color = Colors.grey;
-    String stateText = '';
-    if (activityState == 'planned' || activityState == 'tomorrow') {
-      color = Colors.green;
-      stateText = 'Planned';
-    } else if (activityState == 'overdue') {
-      color = Colors.red;
-      stateText = 'Overdue';
-    } else if (activityState == 'today') {
-      color = Colors.orange;
-      stateText = 'Today';
-    }
+    // §1 — resolved through the shared semantic map rather than another
+    // local Colors.green/orange/red ladder, so this icon always agrees with
+    // the badge drawn next to it.
+    final Color color = StatusColors.forActivityState(activityState);
+    final String stateText = StatusColors.labelForActivityState(activityState);
 
     if (!isLabel) {
       return activityType != null
           ? CircleAvatar(
               radius: radius,
               backgroundColor: filled ? color : color.withOpacity(0.2),
-              child:
-                  Icon(icon, color: filled ? Colors.white : color, size: size),
+              child: Icon(
+                icon,
+                color: filled ? Colors.white : color,
+                size: size,
+              ),
             )
           : const Icon(Icons.access_time, color: Colors.grey, size: 20);
     }
 
+    // The canonical status badge (§10): radius 18, 11px w600 label. Only the
+    // activity dialog draws this form of the icon.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(20),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: size, color: color),
-          const SizedBox(width: 6),
-          Text(
-            stateText,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
+          // An unrecognised state has no label; the icon alone then stands
+          // in rather than leaving a gap after it.
+          if (stateText.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Text(
+              stateText,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+                letterSpacing: 0.1,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -148,8 +161,6 @@ class ActivityIconBadge extends StatelessWidget {
 
         return InkWell(
           onTap: () {
-            // Navigator.push(
-            //   context,
           },
           child: Stack(
             alignment: Alignment.center,
@@ -166,19 +177,13 @@ class ActivityIconBadge extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: Colors.red,
+                      color: StatusColors.statusRed,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    constraints:  BoxConstraints(
-                      minWidth: 14,
-                      minHeight: 14,
-                    ),
+                    constraints: BoxConstraints(minWidth: 14, minHeight: 14),
                     child: Text(
                       activityCount.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 8,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 8),
                       textAlign: TextAlign.center,
                     ),
                   ),

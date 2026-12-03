@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
-import 'package:mobo_todo/core/utils/color_constants.dart';
+import 'package:mobo_todo/core/theme/app_surfaces.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:shimmer/shimmer.dart';
 
 class TaskCardShimmer extends StatelessWidget {
@@ -15,40 +15,32 @@ class TaskCardShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surfaces = context.surfaces;
+    // §15 — the skeleton carries the *same* radius, padding, border, margin
+    // and cardShadow as the real TasksListCard, so the list doesn't visually
+    // jump when loading finishes.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(15),
-        color: isDarkmode
-            ? const Color(0xFF1E1E1E)
-            : ColorConstants.mainWhite,
-        boxShadow: isDarkmode
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.grey.shade200,
-                  blurRadius: 7,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+        borderRadius: BorderRadius.circular(12),
+        color: surfaces.card,
+        border: Border.all(color: surfaces.border, width: 0.5),
+        boxShadow: const [AppShadows.cardShadow],
       ),
       child: Shimmer.fromColors(
-        baseColor: isDarkmode
-            ? const Color(0xFF2A2A2A)
-            : Colors.grey.shade300,
-        highlightColor: isDarkmode
-            ? const Color(0xFF3A3A3A)
-            : Colors.grey.shade100,
+        baseColor: surfaces.shimmerBase,
+        highlightColor: surfaces.shimmerHighlight,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// Title + Icon row
             Row(
               children: [
                 Expanded(
                   child: _shimmerBox(
                     height: 20,
                     width: double.infinity,
+                    radius: 6,
                     isDarkmode: isDarkmode,
                   ),
                 ),
@@ -56,6 +48,7 @@ class TaskCardShimmer extends StatelessWidget {
                 _shimmerBox(
                   height: 22,
                   width: 22,
+                  radius: 8,
                   isDarkmode: isDarkmode,
                 ),
               ],
@@ -63,27 +56,28 @@ class TaskCardShimmer extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            /// Username
             _shimmerBox(
               height: 18,
               width: 150,
+              radius: 4,
               isDarkmode: isDarkmode,
             ),
 
             SizedBox(height: screenHeight * 0.015),
 
-            /// Deadline row
             Row(
               children: [
                 _shimmerBox(
                   height: 20,
                   width: 20,
+                  radius: 8,
                   isDarkmode: isDarkmode,
                 ),
                 const SizedBox(width: 5),
                 _shimmerBox(
                   height: 15,
                   width: 60,
+                  radius: 4,
                   isDarkmode: isDarkmode,
                 ),
                 const SizedBox(width: 5),
@@ -91,6 +85,7 @@ class TaskCardShimmer extends StatelessWidget {
                   child: _shimmerBox(
                     height: 15,
                     width: double.infinity,
+                    radius: 4,
                     isDarkmode: isDarkmode,
                   ),
                 ),
@@ -99,7 +94,6 @@ class TaskCardShimmer extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            /// Action icons
             Row(
               children: List.generate(
                 3,
@@ -108,6 +102,7 @@ class TaskCardShimmer extends StatelessWidget {
                   child: _shimmerBox(
                     height: 22,
                     width: 22,
+                    radius: 8,
                     isDarkmode: isDarkmode,
                   ),
                 ),
@@ -119,19 +114,20 @@ class TaskCardShimmer extends StatelessWidget {
     );
   }
 
+  /// [radius] matches the shape the placeholder stands in for (§15): 4 for
+  /// a text line, 6 for a title-sized bar, 8 for an icon/badge.
   Widget _shimmerBox({
     required double height,
     required double width,
+    required double radius,
     required bool isDarkmode,
   }) {
     return Container(
       height: height,
       width: width,
       decoration: BoxDecoration(
-        color: isDarkmode
-            ? const Color(0xFF2F2F2F)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(6),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
       ),
     );
   }

@@ -3,11 +3,7 @@ class RecentTaskModel {
   final String name;
   final String? description;
 
-  RecentTaskModel({
-    required this.id,
-    required this.name,
-    this.description,
-  });
+  RecentTaskModel({required this.id, required this.name, this.description});
 
   factory RecentTaskModel.fromJson(Map<String, dynamic> json) {
     return RecentTaskModel(

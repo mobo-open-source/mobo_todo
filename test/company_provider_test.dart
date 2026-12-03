@@ -65,11 +65,14 @@ void main() {
         expect(provider.selectedAllowedCompanyIds, contains(99));
       });
 
-      test('should remove company from allowed list when already present', () async {
-        await provider.toggleAllowedCompany(99); // add
-        await provider.toggleAllowedCompany(99); // remove
-        expect(provider.selectedAllowedCompanyIds, isNot(contains(99)));
-      });
+      test(
+        'should remove company from allowed list when already present',
+        () async {
+          await provider.toggleAllowedCompany(99); // add
+          await provider.toggleAllowedCompany(99); // remove
+          expect(provider.selectedAllowedCompanyIds, isNot(contains(99)));
+        },
+      );
 
       test('should notify listeners when toggling', () async {
         bool notified = false;

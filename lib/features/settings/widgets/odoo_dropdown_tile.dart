@@ -54,8 +54,7 @@ class OdooDropdownTile extends StatelessWidget {
 
     return ListTile(
       leading: HugeIcon(
-        icon:
-        icon,
+        icon: icon,
         color: isDark ? Colors.grey[400] : Colors.black,
         size: 22,
       ),

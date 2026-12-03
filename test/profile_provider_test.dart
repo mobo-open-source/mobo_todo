@@ -116,10 +116,13 @@ void main() {
         expect(provider.error, isNull);
       });
 
-      test('should reset isLoading to true after resetState (triggers re-fetch)', () {
-        provider.resetState();
-        expect(provider.isLoading, isTrue);
-      });
+      test(
+        'should reset isLoading to true after resetState (triggers re-fetch)',
+        () {
+          provider.resetState();
+          expect(provider.isLoading, isTrue);
+        },
+      );
 
       test('should notify listeners', () {
         bool notified = false;
