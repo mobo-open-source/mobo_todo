@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 
 class SectionCard extends StatelessWidget {
   final String title;
@@ -17,7 +18,7 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? Colors.grey[900] : Colors.white;
+    final cardColor = isDark ? AppTheme.darkSurface : Colors.white;
     final borderColor = isDark ? Colors.grey[800]! : Colors.grey[200]!;
 
     return Container(
@@ -54,9 +55,7 @@ class SectionCard extends StatelessWidget {
                     maxLines: 1,
                   ),
                 ),
-                if (headerTrailing != null) ...[
-                  headerTrailing!,
-                ],
+                if (headerTrailing != null) ...[headerTrailing!],
               ],
             ),
           ),

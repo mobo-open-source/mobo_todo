@@ -8,18 +8,15 @@ class SettingsProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
-  // Loading states for Language & Region
   bool _isLoadingLanguages = false;
   bool _isLoadingCurrencies = false;
   bool _isLoadingTimezones = false;
 
-  // Current settings
   bool _isDarkMode = false;
   bool _enableNotifications = true;
   bool _reduceMotion = false;
   double _cacheSize = 0.0;
 
-  // Language & Region data
   List<Map<String, dynamic>> _availableLanguages = [];
   List<Map<String, dynamic>> _availableCurrencies = [];
   List<Map<String, dynamic>> _availableTimezones = [];
@@ -32,7 +29,6 @@ class SettingsProvider extends ChangeNotifier {
   String _selectedCurrency = 'USD';
   String _selectedTimezone = 'UTC';
 
-  // Getters
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get isDarkMode => _isDarkMode;
@@ -40,7 +36,6 @@ class SettingsProvider extends ChangeNotifier {
   bool get reduceMotion => _reduceMotion;
   double get cacheSize => _cacheSize;
 
-  // Language & Region getters
   bool get isLoadingLanguages => _isLoadingLanguages;
   bool get isLoadingCurrencies => _isLoadingCurrencies;
   bool get isLoadingTimezones => _isLoadingTimezones;
@@ -174,7 +169,6 @@ class SettingsProvider extends ChangeNotifier {
       }
     } catch (e) {
       _error = 'Failed to save settings: $e';
-
     }
   }
 
@@ -214,7 +208,7 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  // Fetch all Language & Region data
+  /// Fetches all language and region data.
   Future<void> fetchAllLanguageRegionData() async {
     await Future.wait([
       fetchAvailableLanguages(),
@@ -248,7 +242,6 @@ class SettingsProvider extends ChangeNotifier {
         await saveLocalSettings();
       }
     } catch (e) {
-
       // Fallback to defaults
       if (_availableLanguages.isEmpty) {
         _availableLanguages = [
@@ -265,7 +258,7 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  // Fetch available currencies from Odoo
+  /// Fetches the available currencies from Odoo.
   Future<void> fetchAvailableCurrencies({bool markManual = false}) async {
     _isLoadingCurrencies = true;
     notifyListeners();
@@ -289,7 +282,6 @@ class SettingsProvider extends ChangeNotifier {
         await saveLocalSettings();
       }
     } catch (e) {
-
       // Fallback to defaults
       if (_availableCurrencies.isEmpty) {
         _availableCurrencies = [
@@ -305,7 +297,7 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  // Fetch available timezones from Odoo
+  /// Fetches the available timezones from Odoo.
   Future<void> fetchAvailableTimezones({bool markManual = false}) async {
     _isLoadingTimezones = true;
     notifyListeners();
@@ -340,7 +332,6 @@ class SettingsProvider extends ChangeNotifier {
         await saveLocalSettings();
       }
     } catch (e) {
-
       // Fallback to defaults
       if (_availableTimezones.isEmpty) {
         _availableTimezones = [
@@ -356,19 +347,19 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  // Update language in Odoo
+  /// Updates the user language in Odoo.
   Future<void> updateLanguage(String value) async {
     await updateUserPreferences(language: value);
   }
 
-  // Update currency (local only)
+  /// Updates the currency (stored locally only).
   Future<void> updateCurrency(String value) async {
     _selectedCurrency = value;
     await saveLocalSettings();
     notifyListeners();
   }
 
-  // Update timezone in Odoo
+  /// Updates the user timezone in Odoo.
   Future<void> updateTimezone(String value) async {
     await updateUserPreferences(timezone: value);
   }
@@ -415,7 +406,6 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  // Display name helpers
   String getLanguageDisplayName(String code) {
     final language = _availableLanguages.firstWhere(
       (lang) => lang['code'] == code,

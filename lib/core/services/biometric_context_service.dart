@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 /// Service to manage biometric authentication context
 /// Prevents biometric prompts during account operations and provides grace periods
 class BiometricContextService {
@@ -19,7 +17,6 @@ class BiometricContextService {
   /// Check if biometric authentication should be skipped
   bool get shouldSkipBiometric {
     if (_isAccountOperation) {
-
       return true;
     }
 
@@ -29,7 +26,6 @@ class BiometricContextService {
         _lastAccountOperationTime!,
       );
       if (timeSinceOperation < _accountOperationGracePeriod) {
-
         return true;
       }
     }
@@ -41,7 +37,6 @@ class BiometricContextService {
     _activeOperations.add(operation);
     _isAccountOperation = true;
     _lastAccountOperationTime = DateTime.now();
-
   }
 
   /// Mark the end of an account operation
@@ -49,12 +44,10 @@ class BiometricContextService {
     _activeOperations.remove(operation);
     _isAccountOperation = _activeOperations.isNotEmpty;
     _lastAccountOperationTime = DateTime.now();
-
   }
 
   /// Reset the biometric context state
   void reset() {
-
     _isAccountOperation = false;
     _lastAccountOperationTime = null;
     _activeOperations.clear();

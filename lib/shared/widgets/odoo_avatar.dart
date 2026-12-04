@@ -49,7 +49,6 @@ class OdooAvatar extends StatelessWidget {
       try {
         final imageBytes = const Base64Decoder().convert(imageBase64!);
 
-        // Check if it's an SVG
         bool isSvg = false;
         if (imageBytes.length > 10) {
           final head = utf8.decode(
@@ -102,13 +101,12 @@ class OdooAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: borderRadius,
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: borderRadius),
       child: Center(
         child: HugeIcon(
-          icon: (fallbackIcon ?? HugeIcons.strokeRoundedUser) as List<List<dynamic>>,
+          icon:
+              (fallbackIcon ?? HugeIcons.strokeRoundedUser)
+                  as List<List<dynamic>>,
           size: iconSize,
           color: iconColor,
         ),

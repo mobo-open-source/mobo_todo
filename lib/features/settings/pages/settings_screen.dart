@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,8 +19,6 @@ import '../../../shared/widgets/loaders/loading_widget.dart';
 import '../../../shared/widgets/dialogs/common_dialog.dart';
 // Import all providers for cache clearing
 
-import '../../profile/providers/profile_provider.dart';
-
 /// Main settings screen allowing users to customize app behavior, security, and view about information.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -32,12 +31,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = false;
   int _cacheUpdateKey = 0;
 
-  // Biometric authentication state
+  /// Whether biometric unlock is enabled.
   bool _isBiometricEnabled = false;
   bool _isBiometricAvailable = false;
   String _authStatusDescription = 'Checking authentication status...';
 
-  // SSL bypass state
+  /// Whether SSL certificate checks are bypassed.
   bool _isSslBypassEnabled = false;
 
   @override
@@ -70,9 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _authStatusDescription = description;
         });
       }
-    } catch (e) {
-
-    }
+    } catch (e) {}
   }
 
   /// Toggles biometric authentication feature and handles permission requests.
@@ -126,9 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _isSslBypassEnabled = isEnabled;
         });
       }
-    } catch (e) {
-
-    }
+    } catch (e) {}
   }
 
   Future<void> _toggleSslBypass(bool enabled) async {
@@ -156,54 +151,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Triggers a full cache clear across all service and provider layers.
   Future<void> _clearCache() async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final settingsProvider = context.read<SettingsProvider>();
     final bool hasDataToClear = (settingsProvider.cacheSize > 0);
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: isDark ? Colors.grey[900] : Colors.white,
-        title: Text(
-          hasDataToClear ? 'Clear Cache' : 'Nothing to Clear',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : Colors.black87,
-          ),
-        ),
-        content: Text(
-          hasDataToClear
-              ? 'This will clear ${settingsProvider.cacheSize.toStringAsFixed(1)} MB of temporary data and reset all cached data. This action cannot be undone. Are you sure you want to continue?'
-              : 'No cached data to clear right now.',
-          style: TextStyle(color: isDark ? Colors.grey[300] : Colors.grey[700]),
-        ),
-        actions: [
-          if (hasDataToClear)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange[700],
-                  ),
-                  child: const Text('Clear Cache'),
-                ),
-              ],
-            )
-          else
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('OK'),
-            ),
-        ],
+      builder: (ctx) => CommonDialog(
+        title: hasDataToClear ? 'Clear Cache' : 'Nothing to Clear',
+        message: hasDataToClear
+            ? 'This will clear ${settingsProvider.cacheSize.toStringAsFixed(1)} MB of temporary data and reset all cached data. This action cannot be undone. Are you sure you want to continue?'
+            : 'No cached data to clear right now.',
+        primaryLabel: hasDataToClear ? 'Clear Cache' : 'OK',
+        onPrimary: () => Navigator.of(ctx).pop(hasDataToClear),
+        // With nothing to clear there is nothing to decline, so the dialog
+        // is a notice with a single button.
+        secondaryLabel: hasDataToClear ? 'Cancel' : null,
+        onSecondary: hasDataToClear ? () => Navigator.of(ctx).pop(false) : null,
       ),
     );
 
@@ -212,9 +176,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Clear all provider caches
-
-
       await Future.delayed(const Duration(milliseconds: 100));
 
       if (mounted) {
@@ -300,10 +261,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final biometricContext = BiometricContextService();
       biometricContext.startAccountOperation('logout');
 
-      // Clear Odoo session
       await OdooSessionManager.logout();
 
-      // Clear all preferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
 
@@ -323,7 +282,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
       }
     } catch (e) {
-
       if (context.mounted) {
         Navigator.of(context).pop(); // Close loading dialog
         CustomSnackbar.showError(context, 'Logout failed: $e');
@@ -338,8 +296,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       message: 'Are you sure you want to log out? Your session will be ended.',
       confirmText: 'Log Out',
       cancelText: 'Cancel',
-      destructive: true,
-      icon: HugeIcons.strokeRoundedLogout01,
+      // Brand colour, not the error colour: signing out is final but
+      // destroys nothing, and red is reserved for actions that do. This was
+      // also the last thing making the two logout dialogs look different
+      // from each other.
     );
 
     if (confirmed == true && context.mounted) {
@@ -542,18 +502,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         forceMaterialTransparency: true,
         title: Text(
           'Settings',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
-          ),
+          style: AppTheme.pageTitleStyle(context),
         ),
         backgroundColor: isDark ? Colors.grey[900] : Colors.grey[50],
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
           icon: HugeIcon(
-            icon:
-            HugeIcons.strokeRoundedArrowLeft01,
+            icon: HugeIcons.strokeRoundedArrowLeft01,
             color: isDark ? Colors.white : Colors.black,
           ),
         ),
@@ -736,29 +692,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              // SectionCard(
-              //   title: 'Data & Storage',
-              //   icon: HugeIcons.strokeRoundedDatabase01,
-              //   children: [
-              //     Builder(
-              //         return ActionTile(
-              //           title: 'Clear cache',
-              //           subtitle:
-              //               '${settingsProvider.cacheSize > 0 ? '${settingsProvider.cacheSize} MB' : 'No cache data'} • Free up space by clearing temporary data',
-              //           icon: HugeIcons.strokeRoundedDelete02,
-              //           trailing: _isLoading
-              //               ? const SizedBox(
-              //                   width: 20,
-              //                   height: 20,
-              //                   child: CircularProgressIndicator(
-              //                     strokeWidth: 2,
-              //                   ),
-              //                 )
-              //               : null,
-              //       },
-              //     ),
-              //   ],
-              // ),
               const SizedBox(height: 16),
               SectionCard(
                 title: 'Help & Support',

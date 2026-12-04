@@ -1,49 +1,61 @@
 import 'package:flutter/material.dart';
-import '../loaders/loading_widget.dart';
+import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:mobo_todo/core/theme/app_surfaces.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 
-/// Reusable loading dialog
+/// Reusable loading dialog: the brand-coloured spinner in a tinted circle,
+/// the [message] as its title and a "please wait" line beneath it.
 class LoadingDialog {
   static void show(BuildContext context, {String? message}) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final surfaces = context.surfaces;
     showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withOpacity(0.2),
       builder: (ctx) => PopScope(
         canPop: false,
-        child: Center(
-          child: IntrinsicWidth(
-            child: Card(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              elevation: 8,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    LoadingWidget(
-                      color: theme.primaryColor,
-                      size: 48,
-                      variant: LoadingVariant.staggeredDots,
-                    ),
-                    if (message != null && message.trim().isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Text(
-                        message,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.grey[300] : Colors.black87,
-                        ),
-                      ),
-                    ],
-                  ],
+        child: Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          backgroundColor: surfaces.dialog,
+          elevation: 8,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: LoadingAnimationWidget.fourRotatingDots(
+                    color: AppTheme.primaryColor,
+                    size: 32,
+                  ),
                 ),
-              ),
+                if (message != null && message.trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: surfaces.textPrimary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Please wait while we process your request',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                    color: surfaces.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

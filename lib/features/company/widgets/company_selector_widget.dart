@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'dart:math' as math;
 import 'package:provider/provider.dart';
+import '../../../shared/widgets/forms/mobo_dialog_actions.dart';
 import '../../../shared/widgets/toggles/mobo_checkbox.dart';
 import '../providers/company_provider.dart';
 import '../../../core/services/haptics_service.dart';
@@ -18,9 +20,6 @@ class CompanySelectorWidget extends StatelessWidget {
     this.onCompanyChanged,
   });
 
-  @override
-  //   // Initialize provider once when widget is first built
-  //   });
   @override
   Widget build(BuildContext context) {
     return Consumer<CompanyProvider>(
@@ -43,7 +42,7 @@ class CompanySelectorWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[900] : Colors.white,
+        color: isDark ? AppTheme.darkSurface : Colors.white,
         border: Border.all(
           color: isDark
               ? Colors.white.withOpacity(0.08)
@@ -82,7 +81,7 @@ class CompanySelectorWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[900] : Colors.white,
+        color: isDark ? AppTheme.darkSurface : Colors.white,
         border: Border.all(
           color: isDark
               ? Colors.white.withOpacity(0.08)
@@ -128,7 +127,7 @@ class CompanySelectorWidget extends StatelessWidget {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isDark ? Colors.grey[900] : Colors.white,
+          color: isDark ? AppTheme.darkSurface : Colors.white,
           border: Border.all(
             color: isDark
                 ? Colors.white.withOpacity(0.08)
@@ -195,7 +194,7 @@ class CompanySelectorWidget extends StatelessWidget {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return Container(
             decoration: BoxDecoration(
-              color: isDark ? Colors.grey[900] : Colors.white,
+              color: isDark ? AppTheme.darkSurface : Colors.white,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(16),
               ),
@@ -494,25 +493,9 @@ class _CompanyDropdownContentState extends State<_CompanyDropdownContent> {
                                             });
                                           },
                                     size: 18,
-                                    // semanticsLabel: 'Allowed company: $companyName',
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                //     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                //     decoration: BoxDecoration(
-                                //       color: primaryColor.withOpacity(0.12),
-                                //       borderRadius: BorderRadius.circular(999),
-                                //       border: Border.all(color: primaryColor.withOpacity(0.3)),
-                                //     ),
-                                //     child: Row(
-                                //       mainAxisSize: MainAxisSize.min,
-                                //       children: [
-                                //           'Active',
-                                //           style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
-                                //         ),
-                                //       ],
-                                //     ),
-                                //   ),
                               ],
                             ),
                           ),
@@ -528,107 +511,33 @@ class _CompanyDropdownContentState extends State<_CompanyDropdownContent> {
                   horizontal: 16,
                   vertical: 8,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: isLoading
-                            ? null
-                            : () {
-                                setState(() {
-                                  _tempSelectedCompanyId =
-                                      widget.provider.selectedCompanyId ?? -1;
-                                  _tempAllowedCompanyIds = widget
-                                      .provider
-                                      .selectedAllowedCompanyIds
-                                      .toSet();
-                                });
-                              },
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 35),
-                          padding: const EdgeInsets.symmetric(vertical: 0),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              8,
-                            ), // 👈 subtle curve
-                          ),
-                          side: BorderSide(color: primaryColor),
-                          foregroundColor: primaryColor,
-                        ),
-                        child: const Text(
-                          'Reset',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          final noActiveChange =
-                              _tempSelectedCompanyId ==
-                              widget.provider.selectedCompanyId;
-                          final noAllowedChange = _setEquals(
+                child: MoboDialogActions(
+                  cancelLabel: 'Reset',
+                  confirmLabel: 'Confirm',
+                  submittingLabel: 'Applying...',
+                  isSubmitting: isLoading,
+                  onCancel: () {
+                    setState(() {
+                      _tempSelectedCompanyId =
+                          widget.provider.selectedCompanyId ?? -1;
+                      _tempAllowedCompanyIds = widget
+                          .provider
+                          .selectedAllowedCompanyIds
+                          .toSet();
+                    });
+                  },
+                  // Nothing to apply until the selection differs from the
+                  // active one; the button reads as disabled rather than
+                  // looking live and doing nothing.
+                  onConfirm:
+                      _tempSelectedCompanyId ==
+                              widget.provider.selectedCompanyId &&
+                          _setEquals(
                             _tempAllowedCompanyIds,
                             widget.provider.selectedAllowedCompanyIds.toSet(),
-                          );
-
-                          final disabled =
-                              isLoading || (noActiveChange && noAllowedChange);
-
-                          if (!disabled) {
-                            await _onConfirm();
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 35),
-                          backgroundColor: primaryColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 0),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              8,
-                            ), // 👈 subtle curve
-                          ),
-                          elevation: 0,
-                        ),
-                        child: isLoading
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: const [
-                                  SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Applying...',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : const Text(
-                                'Confirm',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
+                          )
+                      ? null
+                      : _onConfirm,
                 ),
               ),
             ],

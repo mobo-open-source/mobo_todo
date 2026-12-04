@@ -7,12 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// for connecting to Odoo servers with self-signed certificates
 class NetworkService {
   /// Get a custom HTTP client with optional SSL certificate bypass
-  /// 
+  ///
   /// This is useful for connecting to Odoo servers with self-signed certificates
   /// or internal environments where certificate validation may fail.
-  /// 
+  ///
   /// The SSL bypass can be enabled/disabled via app settings for production safety.
-  /// 
+  ///
   /// WARNING: SSL bypass reduces security by accepting all certificates.
   /// Use with caution and only enable when necessary.
   static Future<http.BaseClient> getClient() async {

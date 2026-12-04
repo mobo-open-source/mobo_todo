@@ -6,7 +6,11 @@ part 'account_entity.g.dart';
 class AccountEntity {
   Id id = Isar.autoIncrement;
 
-  @Index(unique: true, replace: true, composite: [CompositeIndex('dbName'), CompositeIndex('url')])
+  @Index(
+    unique: true,
+    replace: true,
+    composite: [CompositeIndex('dbName'), CompositeIndex('url')],
+  )
   String? userId;
 
   String? userName;
@@ -18,13 +22,13 @@ class AccountEntity {
   String? userTimezone;
   String? companyId;
   bool? isSystem;
-  
+
   @Index()
   String? url;
-  
+
   @Index()
   String? dbName;
-  
+
   String? password;
   String? image;
   DateTime? lastLogin;

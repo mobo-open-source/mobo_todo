@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  _auditRegressions();
+
   group('LoginProvider', () {
     late LoginProvider provider;
 
@@ -59,6 +61,49 @@ void main() {
 
       test('should have no database selected on init', () {
         expect(provider.database, isNull);
+      });
+    });
+
+    // ─── clearError / clearDatabaseList ──────────────────────────────────────
+
+    group('clearError', () {
+      test('clears the message and notifies', () {
+        provider.errorMessage = 'Something went wrong';
+        var notified = 0;
+        provider.addListener(() => notified++);
+
+        provider.clearError();
+
+        expect(provider.errorMessage, isNull);
+        expect(notified, 1);
+      });
+
+      test('does not notify when there is nothing to clear', () {
+        var notified = 0;
+        provider.addListener(() => notified++);
+
+        provider.clearError();
+
+        expect(notified, 0);
+      });
+    });
+
+    group('clearDatabaseList', () {
+      test('forgets the list and the selection without raising an error', () {
+        provider
+          ..dropdownItems = ['db_one', 'db_two']
+          ..urlCheck = true
+          ..database = 'db_one';
+        var notified = 0;
+        provider.addListener(() => notified++);
+
+        provider.clearDatabaseList();
+
+        expect(provider.dropdownItems, isEmpty);
+        expect(provider.urlCheck, isFalse);
+        expect(provider.database, isNull);
+        expect(provider.errorMessage, isNull);
+        expect(notified, 1);
       });
     });
 
@@ -272,5 +317,76 @@ void main() {
         );
       });
     });
+  });
+}
+
+/// Regressions found while auditing LoginProvider.
+void _auditRegressions() {
+  group('history prefill', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({
+        'previous_server_urls': ['https://old-server.example.com'],
+        'server_db_map': '{"https://old-server.example.com":"old_db"}',
+        'server_db_https://old-server.example.com': 'old_db',
+      });
+    });
+
+    test('seeds the URL from history when asked to', () async {
+      final provider = LoginProvider();
+      // The prefill happens in an async constructor body.
+      await Future<void>.delayed(Duration.zero);
+
+      expect(provider.urlController.text, 'old-server.example.com');
+      provider.dispose();
+    });
+
+    test('leaves the URL alone when prefill is off', () async {
+      // The case that mattered: CredentialsScreen is handed its own server
+      // and database, and the prefill's follow-up fetchDatabaseList() used
+      // to land afterwards and overwrite the chosen database.
+      final provider = LoginProvider(prefillFromHistory: false);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        provider.urlController.text,
+        isEmpty,
+        reason: 'a screen that seeds its own URL must not be raced by history',
+      );
+      expect(provider.database, isNull);
+      provider.dispose();
+    });
+
+    test('a database set by the caller survives initialisation', () async {
+      final provider = LoginProvider(prefillFromHistory: false);
+      provider.setUrlFromFullUrl('https://chosen.example.com');
+      provider.setDatabase('chosen_db');
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(provider.database, 'chosen_db');
+      expect(provider.urlController.text, 'chosen.example.com');
+      provider.dispose();
+    });
+  });
+
+  group('server_db_ key scan', () {
+    test(
+      'does not treat the server_db_map blob as a per-server entry',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'server_db_map': '{"https://a.example.com":"db_a"}',
+        });
+
+        final provider = LoginProvider(prefillFromHistory: false);
+        await Future<void>.delayed(Duration.zero);
+
+        // 'server_db_map' starts with 'server_db_', so the scan used to add a
+        // bogus 'map' key holding the entire encoded blob. Nothing observable
+        // should carry that value.
+        provider.setUrlFromFullUrl('https://a.example.com');
+        expect(provider.getFullUrl(), 'https://a.example.com');
+        provider.dispose();
+      },
+    );
   });
 }

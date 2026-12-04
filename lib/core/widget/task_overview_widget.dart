@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:mobo_todo/core/utils/color_constants.dart';
 import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provider.dart';
 import 'package:provider/provider.dart';
@@ -29,85 +30,97 @@ class TaskOverviewWidget extends StatelessWidget {
     final mediaquery = MediaQuery.of(context);
     final screewidth = mediaquery.size.width;
     final screenheight = mediaquery.size.height;
-    return Column(
-      children: [
-        dashbordProvider.isLoading
-            ? AnalysisCardShimmer(
-                screenWidth: screewidth,
-                screenHeight: screenheight,
-              )
-            : Container(
-                padding: EdgeInsets.symmetric(horizontal: 15, vertical: 30),
-                decoration: BoxDecoration(
-                  color: isDarkTheme
-                      ? ColorConstants.Grey800
-                      : ColorConstants.mainWhite,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isDarkTheme
-                          ? ColorConstants.mainBlack
-                          : Colors.grey.shade300,
-                      blurRadius: 5,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
+    return dashbordProvider.isBusy
+        ? AnalysisCardShimmer(
+            screenWidth: screewidth,
+            screenHeight: screenheight,
+          )
+        // Same card recipe as the stat tiles above it: §3's cardShadow
+        // over a hairline border. What this carried before was an opaque
+        // grey.shade300 blurred only 5px — a solid band of grey hugging
+        // the card's edge, which reads as a smudge rather than as depth,
+        // and its dark-mode twin was fully opaque black.
+        : Container(
+            height: 140,
+            width: double.infinity,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor(isDarkTheme),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: isDarkTheme ? 0.2 : 0.04,
+                  ),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "${count.toString().isEmpty ? 0 : count.toString()}",
-                            style: TextStyle(
-                              color: isDarkTheme
-                                  ? ColorConstants.mainWhite
-                                  : ColorConstants.mainBlack,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(height: 10),
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
-                              color: isDarkTheme
-                                  ? ColorConstants.mainWhite
-                                  : Colors.grey.shade800,
-                            ),
-                          ),
-                          SizedBox(height: screenheight * 0.005),
-                          Text(
-                            subtitle,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDarkTheme
-                                  ? ColorConstants.mainGrey
-                                  : Colors.grey.shade800,
-                            ),
-                          ),
-                        ],
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "${count.toString().isEmpty ? 0 : count.toString()}",
+                        style: TextStyle(
+                          color: isDarkTheme
+                              ? ColorConstants.mainWhite
+                              : ColorConstants.mainBlack,
+                          fontSize: 30,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 10),
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        color: iconbackgroundColor,
+                      const SizedBox(height: 4),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: isDarkTheme
+                              ? Colors.white54
+                              : Colors.grey.shade600
+                        ),
                       ),
-                      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                      child: HugeIcon(icon: icon, color: iconColor),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.35,
+                          color: isDarkTheme
+                              ? Colors.white54
+                              : Colors.grey.shade500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-      ],
-    );
+                SizedBox(width: 10),
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    // The callers pass a pale pastel (shade50), which glares
+                    // on the dark card; in dark mode the icon's own colour
+                    // washes the box instead.
+                    color: isDarkTheme
+                        ? iconColor.withValues(alpha: 0.18)
+                        : iconbackgroundColor,
+                  ),
+                  padding: const EdgeInsets.all(10),
+                  child: HugeIcon(icon: icon, size: 24, color: iconColor),
+                ),
+              ],
+            ),
+          );
   }
 }
 
@@ -122,20 +135,24 @@ class AnalysisCardShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isDarkTheme = Theme.of(context).brightness == Brightness.dark;
+    // Same 140px box and 14px padding as the real card, with bars sized to
+    // the text they stand in for, so the placeholder can never be taller
+    // than the grid cell it sits in.
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 15, vertical: 30),
+      height: 140,
+      width: double.infinity,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDarkTheme ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: isDarkTheme
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.grey.shade300,
-                  blurRadius: 10,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+        color: AppTheme.cardColor(isDarkTheme),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDarkTheme ? 0.2 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Shimmer.fromColors(
         baseColor: isDarkTheme ? const Color(0xFF2A2A2A) : Colors.grey.shade300,
@@ -144,43 +161,21 @@ class AnalysisCardShimmer extends StatelessWidget {
             : Colors.grey.shade100,
         child: Row(
           children: [
-            /// Left content
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  /// Count
-                  _box(height: 22, width: 60, isDarkTheme: isDarkTheme),
-
-                  const SizedBox(height: 20),
-
-                  /// Title
-                  _box(height: 25, width: 140, isDarkTheme: isDarkTheme),
-
-                  SizedBox(height: screenHeight * 0.005),
-                  /// Subtitle
-                  _box(height: 15, width: 180, isDarkTheme: isDarkTheme),
+                  _box(height: 28, width: 44, isDarkTheme: isDarkTheme),
+                  const SizedBox(height: 8),
+                  _box(height: 12, width: 80, isDarkTheme: isDarkTheme),
+                  const SizedBox(height: 6),
+                  _box(height: 10, width: 100, isDarkTheme: isDarkTheme),
                 ],
               ),
             ),
-
             const SizedBox(width: 10),
-
-            /// Icon placeholder
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: isDarkTheme ? const Color(0xFF2F2F2F) : Colors.white,
-              ),
-              child: _box(
-                height: 24,
-                width: 24,
-                radius: 6,
-                isDarkTheme: isDarkTheme,
-              ),
-            ),
+            _box(height: 44, width: 44, radius: 12, isDarkTheme: isDarkTheme),
           ],
         ),
       ),

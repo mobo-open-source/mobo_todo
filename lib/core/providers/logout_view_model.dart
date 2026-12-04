@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/shared/widgets/dialogs/common_dialog.dart';
 import 'package:mobo_todo/features/activity%20screen/provider/activity_provider.dart';
-import 'package:mobo_todo/features/addTask%20screen/provider/add_task_provider.dart';
-import 'package:mobo_todo/features/addTask%20screen/provider/tag_provider.dart';
 import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provider.dart';
 import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
 import 'package:provider/provider.dart';
@@ -19,89 +18,22 @@ import '../routing/page_transition.dart';
 class LogoutViewModel extends ChangeNotifier {
   /// Confirms logout with the user via a dialog and proceeds if accepted.
   Future<void> confirmLogout(BuildContext context) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        elevation: isDark ? 0 : 8,
-        backgroundColor: isDark ? Colors.grey[900] : Colors.white,
-        title: Text(
-          'Confirm Logout',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: isDark
-                ? Colors.white
-                : Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-        content: Text(
-          'Are you sure you want to log out? Your session will be ended.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: isDark
-                ? Colors.grey[300]
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  style: TextButton.styleFrom(
-                    foregroundColor: isDark
-                        ? Colors.grey[400]
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark
-                        ? Colors.red[700]
-                        : Theme.of(context).colorScheme.error,
-                    foregroundColor: isDark
-                        ? Colors.white
-                        : Theme.of(context).colorScheme.onError,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    elevation: isDark ? 0 : 3,
-                  ),
-                  child: const Text(
-                    'Log Out',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    // Routed through CommonDialog rather than a second hand-rolled
+    // AlertDialog. This one styled Cancel as a bare TextButton while the
+    // settings screen's version used a bordered one, so the same "Confirm
+    // Logout" looked different depending on where it was opened from.
+    //
+    // Not marked destructive: signing out is final but destroys nothing, and
+    // the error colour is reserved for actions that do.
+    final confirmed = await CommonDialog.confirm(
+      context,
+      title: 'Confirm Logout',
+      message: 'Are you sure you want to log out? Your session will be ended.',
+      confirmText: 'Log Out',
+      cancelText: 'Cancel',
+      // No leading icon: the dialog this replaced showed the title alone,
+      // and the tinted icon box added nothing a two-word title doesn't
+      // already say.
     );
 
     if (confirmed == true && context.mounted) {
@@ -118,7 +50,6 @@ class LogoutViewModel extends ChangeNotifier {
     context.read<DashBoardProvider>().clearProvider();
     context.read<TaskProvider>().clearProvider();
     context.read<ActivityProvider>().clearProvider();
-    
 
     showDialog(
       context: context,
@@ -202,7 +133,6 @@ class LogoutViewModel extends ChangeNotifier {
     // Perform logout using SessionService
     await context.read<SessionService>().logout();
 
-    // Close dialog
     if (dialogContext != null && dialogContext!.mounted) {
       Navigator.of(dialogContext!).pop();
     }

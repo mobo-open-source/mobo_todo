@@ -40,9 +40,7 @@ class _MoboCheckboxState extends State<MoboCheckbox> {
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
       child: GestureDetector(
-        onTap: isDisabled
-            ? null
-            : () => widget.onChanged!(!widget.value),
+        onTap: isDisabled ? null : () => widget.onChanged!(!widget.value),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeInOut,
@@ -50,26 +48,18 @@ class _MoboCheckboxState extends State<MoboCheckbox> {
           height: widget.size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(
-              color: primary,
-              width: 2,
-            ),
+            border: Border.all(color: primary, width: 2),
             color: widget.value
                 ? primary // ✅ selected
                 : (_hovering
-                ? primary.withOpacity(0.10) // ✅ hover
-                : Colors.transparent), // ✅ default
+                      ? primary.withOpacity(0.10) // ✅ hover
+                      : Colors.transparent),
           ),
           child: widget.value
-              ? const Icon(
-            Icons.check_rounded,
-            size: 14,
-            color: Colors.white,
-          )
+              ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
               : null,
         ),
       ),
     );
   }
 }
-
