@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/theme/app_theme.dart';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -163,11 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: Text(
           'Configuration',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
-            fontSize: rs(22),
-          ),
+          style: AppTheme.pageTitleStyle(context),
         ),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
@@ -237,7 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildQuickActionsSection(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? Colors.grey[900] : Colors.white;
+    final cardColor = isDark ? AppTheme.darkSurface : Colors.white;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -307,8 +304,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildLoadingShimmer(bool isDark) {
     final shimmerBase = isDark ? Colors.grey[800]! : Colors.grey[300]!;
     final shimmerHighlight = isDark ? Colors.grey[700]! : Colors.grey[100]!;
-    final placeholderColor = isDark ? Colors.grey[900]! : Colors.white;
-    final cardColor = isDark ? Colors.grey[900] : Colors.white;
+    final placeholderColor = isDark ? AppTheme.darkSurface : Colors.white;
+    final cardColor = isDark ? AppTheme.darkSurface : Colors.white;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),

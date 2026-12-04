@@ -3,16 +3,56 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/services/database_service.dart';
-import 'package:mobo_todo/features/login/pages/two_factor_authentication.dart';
 import 'package:odoo_rpc/odoo_rpc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/odoo_session_manager.dart';
+import '../../../core/services/connectivity_service.dart';
 import '../../../core/services/session_service.dart';
+import '../../../core/services/todo_access_service.dart';
+import '../../../core/utils/database_expiry.dart';
+import '../utils/auth_failure.dart';
+import '../utils/server_unreachable.dart';
 
+/// The set of outcomes that a [LoginProvider.login] call can produce.
+enum LoginResult {
+  /// Authentication succeeded.
+  success,
+
+  /// The server requires a TOTP or email OTP before access is granted.
+  twoFactorRequired,
+
+  /// The supplied credentials were rejected by the server.
+  invalidCredentials,
+
+  /// A network-level error (socket, timeout) prevented the request.
+  networkError,
+
+  /// Credentials were valid, but the server does not have the required
+  /// To-do module installed. [LoginProvider.errorMessage] holds the
+  /// user-facing text; the login this attempt would have created has
+  /// already been undone.
+  moduleMissing,
+
+  /// Credentials were valid, but the user is a portal user or lacks To-do
+  /// access. [LoginProvider.errorMessage] holds the user-facing text; the
+  /// login this attempt would have created has already been undone.
+  accessDenied,
+
+  /// Credentials were valid, but the database's subscription has expired.
+  /// [LoginProvider.errorMessage] holds the user-facing text. Refused before
+  /// anything was saved, so there is nothing to undo.
+  databaseExpired,
+}
 
 /// Provider for managing the login flow, including server validation and database fetching.
 class LoginProvider with ChangeNotifier {
   GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
+  /// Why the last attempt was refused, when it returned
+  /// [LoginResult.accessDenied] — the UI needs the reason itself, not just
+  /// [errorMessage], to show the portal-specific wording in its dialog.
+  AccessDenial? accessDenial;
+
   bool urlCheck = false;
   bool disableFields = false;
   String? database;
@@ -38,8 +78,22 @@ class LoginProvider with ChangeNotifier {
   final OdooClient Function(String)? clientFactory;
   final DatabaseService _databaseService;
 
-  LoginProvider({this.clientFactory, DatabaseService? databaseService})
-    : _databaseService = databaseService ?? DatabaseService() {
+  /// Whether to seed [urlController] from the most recent server in history
+  /// and immediately fetch its database list.
+  ///
+  /// Right for the server-setup screen, where a returning user only has to
+  /// press Next. Wrong for any screen that already knows which server and
+  /// database it is for: the seeded fetch is both a pointless request and a
+  /// race, because it finishes *after* the screen has set its own values and
+  /// overwrites [database] with whatever it auto-selected — which could sign
+  /// the user in to a different database than the one they chose.
+  final bool prefillFromHistory;
+
+  LoginProvider({
+    this.clientFactory,
+    DatabaseService? databaseService,
+    this.prefillFromHistory = true,
+  }) : _databaseService = databaseService ?? DatabaseService() {
     _loadSavedCredentials();
   }
 
@@ -96,13 +150,13 @@ class LoginProvider with ChangeNotifier {
   /// Toggles whether the password input is obscured or visible.
   void togglePasswordVisibility() {
     obscurePassword = !obscurePassword;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Updates the network protocol (e.g., http or https) prefix.
   void setProtocol(String protocol) {
     _selectedProtocol = protocol;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Updates the loading state and notifies listeners.
@@ -114,6 +168,20 @@ class LoginProvider with ChangeNotifier {
     } else {
       disableFields = false;
     }
+    _safeNotifyListeners();
+  }
+
+  /// Sets [isLoading] and [disableFields] together, *without* clearing
+  /// [errorMessage].
+  ///
+  /// Used by [CredentialsScreen]'s add-account flow, which drives the same
+  /// [isLoading]-backed `LoginButton` as [login] but runs its own request
+  /// outside this class. It clears the message itself before starting, and
+  /// sets it on failure — so the `setBusy(false)` that ends the attempt must
+  /// leave that message alone, which [setLoading] would not.
+  void setBusy(bool busy) {
+    isLoading = busy;
+    disableFields = busy;
     _safeNotifyListeners();
   }
 
@@ -158,8 +226,8 @@ class LoginProvider with ChangeNotifier {
         return u;
       }
 
-      /// Adds a unique URL to the persistent history list.
-  void addUrl(String? url) {
+      // Adds a unique URL to the persistent history list.
+      void addUrl(String? url) {
         if (url == null) return;
         final normalized = _normalize(url);
         if (normalized.isEmpty) return;
@@ -212,7 +280,10 @@ class LoginProvider with ChangeNotifier {
 
       try {
         final mappingKeys = prefs.getKeys().where(
-          (key) => key.startsWith('server_db_'),
+          // 'server_db_map' is the JSON blob read just above, not a
+          // per-server entry — without excluding it this scan added a bogus
+          // 'map' key whose value was the whole encoded map.
+          (key) => key.startsWith('server_db_') && key != 'server_db_map',
         );
         for (final key in mappingKeys) {
           final serverUrl = key.substring(10);
@@ -228,6 +299,27 @@ class LoginProvider with ChangeNotifier {
       if ((lastServer != null && lastServer.isNotEmpty) &&
           (lastDb != null && lastDb.isNotEmpty)) {
         _serverDatabaseMap[lastServer] = lastDb;
+      }
+
+      // Prefills the server-setup screen with the most recently used server
+      // and starts fetching its database list straight away, so a returning
+      // user only has to press Next. Skipped when the field already carries
+      // text — the add-account and re-authenticate flows seed it themselves
+      // with the specific server they are targeting.
+      if (prefillFromHistory &&
+          _previousUrls.isNotEmpty &&
+          urlController.text.isEmpty) {
+        final fullUrl = _previousUrls.first;
+
+        _selectedProtocol = extractProtocol(fullUrl);
+        urlController.text = extractDomain(fullUrl);
+
+        Future.microtask(() {
+          if (_disposed) return;
+          if (isValidUrl(urlController.text)) {
+            fetchDatabaseList();
+          }
+        });
       }
 
       _isInitialized = true;
@@ -326,7 +418,7 @@ class LoginProvider with ChangeNotifier {
     isLoading = false;
     isLoadingDatabases = false;
     disableFields = false;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Fetches the list of available databases from the configured server URL.
@@ -436,37 +528,106 @@ class LoginProvider with ChangeNotifier {
           }
         }
       }
+    } on HandshakeException catch (e) {
+      final msg = e.toString().toLowerCase();
+      errorMessage =
+          (msg.contains('tls') ||
+              msg.contains('ssl') ||
+              msg.contains('handshake'))
+          ? 'SSL/TLS handshake failed. The server may not support HTTPS. '
+                'Try switching to HTTP instead of HTTPS.'
+          : 'Secure connection failed. Try using HTTP instead of HTTPS, '
+                'or contact your administrator.';
+      _resetDatabaseState();
     } on SocketException catch (e) {
-      if (e.toString().contains('Network is unreachable')) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('network is unreachable') ||
+          msg.contains('no route to host')) {
+        errorMessage = serverUnreachableMessage(
+          _normalizeUrl(urlController.text),
+          networkDown: msg.contains('network is unreachable'),
+        );
+      } else if (msg.contains('connection refused')) {
         errorMessage =
-            'No internet connection. Please check your network settings and try again.';
-      } else if (e.toString().contains('Connection refused')) {
+            'Connection refused. Please verify the server URL and port are correct, '
+            'and that the server is running.';
+      } else if (msg.contains('connection timed out') ||
+          msg.contains('timed out')) {
         errorMessage =
-            'Server is not responding. Please verify the server URL and ensure the server is running.';
+            'Connection timed out. The server may be slow or unreachable. Please try again.';
+      } else if (msg.contains('host lookup failed') ||
+          msg.contains('failed host lookup')) {
+        errorMessage =
+            'Server not found. Please check the server URL for typos and verify your DNS settings.';
+      } else if (msg.contains('ssl') ||
+          msg.contains('certificate') ||
+          msg.contains('tls')) {
+        errorMessage =
+            'SSL certificate error. Try switching from HTTPS to HTTP, '
+            'or contact your administrator about the server certificate.';
       } else {
         errorMessage =
-            'Network error occurred. Please check your internet connection and server URL.';
+            'Network error. Please check your internet connection and server URL.';
       }
       _resetDatabaseState();
     } on TimeoutException catch (_) {
       errorMessage =
-          'Connection timed out. The server may be slow or unreachable. Please try again.';
+          'Connection timed out. The server may be slow or unreachable. '
+          'Try switching between HTTP and HTTPS, then try again.';
+      _resetDatabaseState();
+    } on TlsException {
+      errorMessage =
+          'TLS/SSL error. The server certificate may be invalid or the server '
+          'does not support HTTPS. Try switching to HTTP.';
       _resetDatabaseState();
     } on OdooException catch (e) {
       errorMessage = _formatOdooError(e);
       _resetDatabaseState();
+    } on DatabaseListingDisabledException catch (e) {
+      errorMessage = e.message;
+      _resetDatabaseState();
     } on FormatException catch (e) {
-      if (e.toString().toLowerCase().contains('html')) {
-        errorMessage =
-            'Invalid server response. This may not be an Odoo server or the URL path is incorrect.';
-      } else {
-        errorMessage =
-            'Server sent invalid data format. Please verify this is an Odoo server.';
-      }
+      final msg = e.toString().toLowerCase();
+      // The raw exception (a FormatException whose message is often the
+      // server's own HTML error page, doctype and all) must never reach the
+      // user directly — shown as a short, actionable sentence instead.
+      errorMessage =
+          (msg.contains('html') ||
+              msg.contains('<!doctype') ||
+              msg.contains('<html'))
+          ? 'Invalid server response. This may not be an Odoo server. '
+                'Check if HTTPS should be HTTP.'
+          : 'Server returned an unexpected data format. '
+                'Please verify this is a valid Odoo server URL.';
+      _resetDatabaseState();
+    } on HttpException catch (e) {
+      final msg = e.message.toLowerCase();
+      errorMessage =
+          (msg.contains('301') ||
+              msg.contains('302') ||
+              msg.contains('redirect'))
+          ? 'Server redirected the request. Try switching between HTTP and HTTPS.'
+          : 'HTTP error. Please verify the server URL is correct.';
       _resetDatabaseState();
     } catch (e) {
-      errorMessage =
-          'Unable to connect to server. Please verify the server URL is correct.';
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('ssl') ||
+          msg.contains('certificate') ||
+          msg.contains('tls') ||
+          msg.contains('handshake')) {
+        errorMessage =
+            'SSL/Certificate error. Try switching from HTTPS to HTTP '
+            'or contact your administrator.';
+      } else if (msg.contains('http') && msg.contains('https')) {
+        errorMessage =
+            'Protocol mismatch. Try switching between HTTP and HTTPS.';
+      } else if (msg.contains('refused') || msg.contains('unreachable')) {
+        errorMessage =
+            'Cannot reach the server. Please check the URL and your internet connection.';
+      } else {
+        errorMessage =
+            'Unable to connect to server. Please verify the server URL is correct.';
+      }
       _resetDatabaseState();
     } finally {
       isLoadingDatabases = false;
@@ -479,6 +640,26 @@ class LoginProvider with ChangeNotifier {
     database = null;
     urlCheck = false;
     dropdownItems.clear();
+  }
+
+  /// Forgets the database list and the selection, and says nothing about it.
+  ///
+  /// For when the server URL is emptied: the old list belongs to a server that
+  /// is no longer being asked about, but there is nothing to report as an
+  /// error, which is what a [fetchDatabaseList] on an empty URL would do.
+  void clearDatabaseList() {
+    _resetDatabaseState();
+    _safeNotifyListeners();
+  }
+
+  /// Drops the current [errorMessage], notifying only if there was one.
+  ///
+  /// The screens keep a copy of the message and re-read it from here whenever
+  /// they rebuild, so clearing only the copy brings the message straight back.
+  void clearError() {
+    if (errorMessage == null) return;
+    errorMessage = null;
+    _safeNotifyListeners();
   }
 
   String _formatOdooError(OdooException e) {
@@ -504,22 +685,24 @@ class LoginProvider with ChangeNotifier {
 
   void setDatabase(String? value) {
     database = value;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
-  /// Performs login using the provided credentials and selected database.
-  Future<bool> login(BuildContext context) async {
+  /// Validates the form and performs the Odoo login, returning a
+  /// [LoginResult] that describes the outcome to the calling screen.
+  Future<LoginResult> login(BuildContext context) async {
     if (!(formKey.currentState?.validate() ?? false)) {
-      return false;
+      return LoginResult.invalidCredentials;
     }
     if (database == null || database!.isEmpty) {
       errorMessage = 'Please select a database first.';
       _safeNotifyListeners();
-      return false;
+      return LoginResult.invalidCredentials;
     }
 
     isLoading = true;
     errorMessage = null;
+    accessDenial = null;
     disableFields = true;
     _safeNotifyListeners();
 
@@ -532,14 +715,43 @@ class LoginProvider with ChangeNotifier {
         throw Exception('Please fill in all required fields.');
       }
 
-      final loginSuccess = await OdooSessionManager.loginAndSaveSession(
+      final loginStatus = await OdooSessionManager.loginAndSaveSession(
         serverUrl: serverUrl,
         database: database!,
         userLogin: userLogin,
         password: password,
       );
 
-      if (loginSuccess) {
+      if (loginStatus == LoginStatus.success) {
+        // Module is checked first: a server without the To-do module is
+        // always reported as that, rather than blamed on the user's own
+        // access rights (admins typically never bother granting them on a
+        // server that doesn't have the module installed anyway).
+        // Portal/access is only checked once the module is confirmed
+        // present.
+        final accessService = TodoAccessService();
+        final todoInstalled = await accessService.isTodoModuleInstalled();
+        if (!todoInstalled) {
+          // This attempt already committed a session
+          // (loginAndSaveSession persists it) — there is no prior account
+          // to roll back to on a fresh login, so it is undone outright
+          // rather than left half logged-in for the next app start to trip
+          // over.
+          await OdooSessionManager.logout();
+          errorMessage =
+              'The required "To-do" module is not installed on this '
+              'server. Please contact your administrator.';
+          return LoginResult.moduleMissing;
+        }
+
+        final denial = await accessService.checkUserAccess();
+        if (denial != null) {
+          await OdooSessionManager.logout();
+          accessDenial = denial;
+          errorMessage = denial.message;
+          return LoginResult.accessDenied;
+        }
+
         await _saveCredentials();
         await _setAuthenticationTimestamp();
 
@@ -550,90 +762,87 @@ class LoginProvider with ChangeNotifier {
           if (currentSession != null) {
             await sessionService.storeAccount(currentSession, password);
           }
-        } catch (e) {}
+        } catch (_) {}
 
-        return true;
+        return LoginResult.success;
+      } else if (loginStatus == LoginStatus.twoFactorEnabled) {
+        // Deliberately left without a message: the caller pushes the OTP
+        // screen, and an inline error under the form behind it would be
+        // both unreachable and wrong — the account was not refused, it
+        // just needs a second factor.
+        return LoginResult.twoFactorRequired;
       } else {
         errorMessage = 'Login failed. Please check your credentials.';
-        return false;
+        return LoginResult.invalidCredentials;
       }
+    } on DatabaseExpiredException {
+      errorMessage = DatabaseExpiredException.message;
+      return LoginResult.databaseExpired;
     } on SocketException catch (e) {
-      if (e.toString().contains('Network is unreachable')) {
-        errorMessage =
-            'No internet connection. Please check your network settings.';
-      } else if (e.toString().contains('Connection refused')) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('network is unreachable') ||
+          msg.contains('no route to host')) {
+        errorMessage = serverUnreachableMessage(
+          _normalizeUrl(urlController.text),
+          networkDown: msg.contains('network is unreachable'),
+        );
+      } else if (msg.contains('connection refused')) {
         errorMessage =
             'Server is not responding. Please verify the server URL is correct.';
+      } else if (msg.contains('host lookup failed') ||
+          msg.contains('failed host lookup')) {
+        errorMessage =
+            'Server not found. Please check the server URL for typos and '
+            'verify your DNS settings.';
       } else {
         errorMessage =
-            'Network error occurred. Please check your internet connection and server URL.';
+            'Network error occurred. Please check your internet connection '
+            'and server URL.';
       }
-      return false;
-    } on TimeoutException catch (e) {
+      return LoginResult.networkError;
+    } on TimeoutException {
       errorMessage =
-          'Connection timed out. The server may be slow or unreachable. Please try again.';
-      return false;
+          'Connection timed out. The server may be slow or unreachable. '
+          'Please try again.';
+      return LoginResult.networkError;
+    } on NoInternetException {
+      errorMessage =
+          'No internet connection. Please check your network settings.';
+      return LoginResult.networkError;
+    } on ServerUnreachableException {
+      errorMessage =
+          'Cannot reach the server. Please verify the server URL is correct.';
+      return LoginResult.networkError;
     } on OdooException catch (e) {
-      final message = e.message.toLowerCase();
-
-      if (message.contains('two factor') ||
-          message.contains('two-factor') ||
-          message.contains('2fa') ||
-          message.contains('totp') ||
-          message.contains('token_expired')) {
-        if (context.mounted) {
-          await Navigator.of(context).push<bool>(
-            MaterialPageRoute(
-              builder: (_) => TotpPage(
-                protocol: selectedProtocol,
-                serverUrl: _normalizeUrl(urlController.text),
-                database: database!,
-                username: emailController.text.trim(),
-                password: passwordController.text.trim(),
-              ),
-            ),
-          );
-        }
-        return false;
+      // A 2FA-protected account normally comes back as
+      // [LoginStatus.twoFactorEnabled] above; this covers the servers that
+      // report it as a proper Odoo error instead.
+      if (isTwoFactorError(e)) {
+        return LoginResult.twoFactorRequired;
       }
 
+      final message = e.message.toLowerCase();
       if (message.contains('invalid login') ||
           message.contains('access denied')) {
         errorMessage =
             'Incorrect email or password. Please check your login credentials.';
       } else if (message.contains('database')) {
         errorMessage =
-            'Database access failed. Please verify the selected database is correct.';
+            'Database access failed. Please verify the selected database is '
+            'correct.';
       } else {
         errorMessage = _formatOdooError(e);
       }
-      return false;
+      return LoginResult.invalidCredentials;
     } catch (e) {
-      final errorStr = e.toString().toLowerCase();
-      if (errorStr.contains('two factor') ||
-          errorStr.contains('two-factor') ||
-          errorStr.contains('2fa') ||
-          errorStr.contains('totp') ||
-          errorStr.contains('token_expired') ||
-          (errorStr.contains('null') && errorStr.contains('subtype'))) {
-        if (context.mounted) {
-          await Navigator.of(context).push<bool>(
-            MaterialPageRoute(
-              builder: (_) => TotpPage(
-                protocol: selectedProtocol,
-                serverUrl: _normalizeUrl(urlController.text),
-                database: database!,
-                username: emailController.text.trim(),
-                password: passwordController.text.trim(),
-              ),
-            ),
-          );
-        }
-        return false;
+      if (isTwoFactorError(e)) {
+        return LoginResult.twoFactorRequired;
       }
 
-      errorMessage = _formatError(e);
-      return false;
+      errorMessage = authFailureMessage(e);
+      return classifyAuthFailure(e) == AuthFailure.network
+          ? LoginResult.networkError
+          : LoginResult.invalidCredentials;
     } finally {
       isLoading = false;
       disableFields = false;
@@ -689,17 +898,5 @@ class LoginProvider with ChangeNotifier {
         database!.isNotEmpty &&
         !isLoading &&
         !isLoadingDatabases;
-  }
-
-  String _formatError(dynamic e) {
-    if (e is OdooException) {
-      return _formatOdooError(e);
-    }
-
-    final message = e.toString().toLowerCase();
-    if (message.contains('socketexception') || message.contains('network')) {
-      return 'Network error. Please check your connection.';
-    }
-    return 'Login failed. Please check your credentials and server settings.';
   }
 }

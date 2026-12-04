@@ -1,5 +1,5 @@
-import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:mobo_todo/core/utils/odoo_datetime.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/tag_model.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/user_model.dart';
@@ -27,15 +27,20 @@ class TaskDetailsProvider with ChangeNotifier {
   }
 
   String deadlineAgo(String? date) {
-    if (date == null || date.isEmpty) return "";
-
-    final deadline = DateTime.tryParse(date);
+    // Parsed through OdooDateTime: the wire value is UTC, and reading it as
+    // local (which DateTime.tryParse does, since the string carries no zone
+    // marker) put the deadline hours away from what Odoo shows — enough to
+    // report the wrong day either side of midnight.
+    final deadline = OdooDateTime.parse(date);
     if (deadline == null) return "";
 
     final now = DateTime.now();
-    final diff = deadline
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    // Compared day-to-day in local time, so "Today" means the user's today.
+    final diff = DateTime(
+      deadline.year,
+      deadline.month,
+      deadline.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
 
     if (diff == 0) return "Today";
     if (diff == -1) return "Yesterday";
@@ -47,16 +52,15 @@ class TaskDetailsProvider with ChangeNotifier {
       return "in $diff days";
     }
   }
+
   Future<void> fetchAllTags() async {
     try {
-     
       final tags = await OdooSessionManager.callKwWithCompany({
         'model': 'project.tags',
         'method': 'search_read',
         'args': [],
         'kwargs': {
           'fields': ['id', 'name', 'color'],
-          // 'limit': 0,
         },
       });
       final List<dynamic> items = tags;
@@ -65,7 +69,6 @@ class TaskDetailsProvider with ChangeNotifier {
 
       notifyListeners();
     } catch (e) {
-
       notifyListeners();
     }
   }
@@ -81,9 +84,6 @@ class TaskDetailsProvider with ChangeNotifier {
           ['active', '=', true],
         ],
         'fields': ['id', 'name', "image_1920"],
-        // 'limit': 8,
-
-        // 'offset': userPage * 5,
       },
     });
     final List<dynamic> users = userResult;

@@ -8,8 +8,10 @@ class ConnectivityService {
   static final ConnectivityService instance = ConnectivityService._();
 
   final Connectivity _connectivity = Connectivity();
-  final StreamController<bool> _internetController = StreamController<bool>.broadcast();
-  final StreamController<bool> _serverController = StreamController<bool>.broadcast();
+  final StreamController<bool> _internetController =
+      StreamController<bool>.broadcast();
+  final StreamController<bool> _serverController =
+      StreamController<bool>.broadcast();
   bool _lastInternetReachable = false;
   bool _lastServerReachable = true; // default optimistic until checked
   String? _currentServerUrl;
@@ -25,7 +27,9 @@ class ConnectivityService {
     // Initial probe
     _probeInternet();
     _probeServer();
-    _connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) async {
+    _connectivity.onConnectivityChanged.listen((
+      List<ConnectivityResult> results,
+    ) async {
       await _probeInternet();
       await _probeServer();
     });
@@ -67,14 +71,17 @@ class ConnectivityService {
 
   /// Returns true if device has any network (wifi/mobile/ethernet)
   Future<bool> isNetworkAvailable() async {
-    final List<ConnectivityResult> results = await _connectivity.checkConnectivity();
+    final List<ConnectivityResult> results = await _connectivity
+        .checkConnectivity();
     return results.any((r) => r != ConnectivityResult.none);
   }
 
   /// DNS probe to confirm real internet access. Optionally specify host for enterprise networks.
   Future<bool> hasInternetAccess({String host = 'example.com'}) async {
     try {
-      final result = await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
+      final result = await InternetAddress.lookup(
+        host,
+      ).timeout(const Duration(seconds: 3));
       return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
     } on SocketException {
       return false;
@@ -87,11 +94,15 @@ class ConnectivityService {
   Future<void> ensureInternetOrThrow() async {
     final net = await isNetworkAvailable();
     if (!net) {
-      throw NoInternetException('No network connection. Please check Wi‑Fi or mobile data.');
+      throw NoInternetException(
+        'No network connection. Please check Wi‑Fi or mobile data.',
+      );
     }
     final online = await hasInternetAccess();
     if (!online) {
-      throw NoInternetException('Connected to a network but no internet access.');
+      throw NoInternetException(
+        'Connected to a network but no internet access.',
+      );
     }
   }
 
@@ -100,12 +111,16 @@ class ConnectivityService {
     try {
       final uri = Uri.parse(serverUrl);
       final host = uri.host.isNotEmpty ? uri.host : serverUrl;
-      final res = await InternetAddress.lookup(host).timeout(const Duration(seconds: 3));
+      final res = await InternetAddress.lookup(
+        host,
+      ).timeout(const Duration(seconds: 3));
       if (res.isEmpty) {
         throw ServerUnreachableException('Unable to reach server host: $host');
       }
     } on Exception {
-      throw ServerUnreachableException('Unable to reach server. Please verify the URL and network.');
+      throw ServerUnreachableException(
+        'Unable to reach server. Please verify the URL and network.',
+      );
     }
   }
 
@@ -117,7 +132,8 @@ class ConnectivityService {
   }
 
   /// Returns last known server reachability state. If no server set, returns true.
-  bool get lastKnownServerReachable => _currentServerUrl == null ? true : _lastServerReachable;
+  bool get lastKnownServerReachable =>
+      _currentServerUrl == null ? true : _lastServerReachable;
 }
 
 class NoInternetException implements Exception {

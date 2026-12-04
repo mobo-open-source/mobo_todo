@@ -3,6 +3,7 @@
 *.log
 *.pyc
 *.swp
+*.save
 .DS_Store
 .atom/
 .build/
@@ -11,27 +12,45 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+*.zip
+
+# Secrets and signing material — never commit these
+key.properties
+*.keystore
+*.jks
+*.pem
+*.p12
+*.p8
+*.mobileprovision
+.env
+.env.*
+google-services.json
+GoogleService-Info.plist
 
 # IntelliJ related
 *.iml
 *.ipr
 *.iws
 .idea/
+out/
+gen/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Visual Studio Code
+.vscode/
+*.code-workspace
 
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-/build/
 /coverage/
+
+# Build output, at any depth (also android/build, ios/build, packages/*/build)
+build/
 
 # Symbolication related
 app.*.symbols
@@ -43,3 +62,29 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+android/local.properties
+
+# iOS / macOS related
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/ephemeral/
+**/Pods/
+DerivedData/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.dSYM.zip
+*.ipa
+
+# Linux / Windows desktop
+linux/flutter/ephemeral/
+windows/
+
+# SonarQube
+.scannerwork/
+sonar-project.properties
+sonar-flutter-plugin-*.jar

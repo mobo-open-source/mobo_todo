@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 class CustomTextField extends StatelessWidget {
   final TextEditingController controller;
   final String labelText;
+
+  /// Marks the label with a red `*`, the same marker [MoboFieldLabel] uses.
+  final bool isRequired;
   final String? hintText;
   final String? Function(String?)? validator;
   final bool isDark;
@@ -16,6 +21,7 @@ class CustomTextField extends StatelessWidget {
   const CustomTextField({
     required this.controller,
     required this.labelText,
+    this.isRequired = false,
     this.hintText,
     this.validator,
     this.isDark = false,
@@ -32,8 +38,20 @@ class CustomTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          labelText,
+        Text.rich(
+          TextSpan(
+            text: labelText,
+            children: [
+              if (isRequired)
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(
+                    color: StatusColors.statusRed,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+            ],
+          ),
           style: TextStyle(
             fontFamily: GoogleFonts.manrope(
               fontWeight: FontWeight.w400,

@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/features/activity%20screen/model/activity_model.dart';
@@ -7,13 +5,39 @@ import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
 import 'package:provider/provider.dart';
 
 class ActivityService {
+  /// Of the `project.task` ids in [resIds], returns the ones that belong to the
+  /// To-do module (private tasks, i.e. not in any project).
+  ///
+  /// `mail.activity` only stores `res_model`/`res_id`, so a `project.task`
+  /// domain alone also matches activities on Project-app tasks. The task's own
+  /// `project_id` has to be checked on the task side.
+  static Future<Set<int>> todoTaskIds(Iterable<int> resIds) async {
+    final ids = resIds.toSet().toList();
+    if (ids.isEmpty) return {};
+    final result = await OdooSessionManager.callKwWithCompany({
+      'model': 'project.task',
+      'method': 'search_read',
+      'args': [
+        [
+          ['id', 'in', ids],
+          ['project_id', '=', false],
+        ],
+      ],
+      'kwargs': {
+        'fields': ['id'],
+        // Include archived tasks so their activities are still matched.
+        'context': {'active_test': false},
+      },
+    });
+    return (result as List).map<int>((e) => e['id'] as int).toSet();
+  }
+
   /// Fetch activities for a specific record
   Future<List<ActivityModel>> fetchActivities({
     required int resId,
     required String resModel,
   }) async {
     try {
-
       final result = await OdooSessionManager.callKwWithCompany({
         'model': 'mail.activity',
         'method': 'search_read',
@@ -34,7 +58,7 @@ class ActivityService {
             'state',
             'create_date',
             'write_date',
-            'res_name', // Add resource name for better debugging
+            'res_name',
           ],
           'order': 'date_deadline asc',
         },
@@ -48,7 +72,6 @@ class ActivityService {
             ? activityTypeInfo[1].toString()
             : 'Unknown';
         final state = activity['state'] ?? 'no_state';
-
       }
 
       final activities = (result as List)
@@ -57,7 +80,6 @@ class ActivityService {
 
       return activities;
     } catch (e) {
-
       rethrow;
     }
   }
@@ -66,7 +88,7 @@ class ActivityService {
     required int resId,
     required String resModel,
     required int activityTypeId,
-   
+
     required String summary,
     required String noteHtml,
     required int assignedUserId,
@@ -74,7 +96,7 @@ class ActivityService {
   }) async {
     final client = await OdooSessionManager.getClient();
 
-    /// CREATE wizard with context
+    // The wizard schedules on the records named by `active_ids` in context.
     final wizardId = await client!.callKw({
       'model': 'mail.activity.schedule',
       'method': 'create',
@@ -91,13 +113,12 @@ class ActivityService {
       'kwargs': {
         'context': {
           'active_model': resModel,
-          'active_ids': [resId], // THIS IS THE KEY
+          'active_ids': [resId],
           'active_id': resId,
         },
       },
     });
 
-    /// CALL action
     await OdooSessionManager.callKwWithCompany({
       'model': 'mail.activity.schedule',
       'method': 'action_schedule_activities',
@@ -112,7 +133,6 @@ class ActivityService {
         },
       },
     });
-
   }
 
   /// Mark activity as done
@@ -126,24 +146,10 @@ class ActivityService {
         ],
         'kwargs': {},
       });
-
     } catch (e) {
-
       rethrow;
     }
   }
-
-  /// Update an existing activity
-  //   required int activityId,
-  //   required Map<String, dynamic> updates,
-  //       'model': 'mail.activity',
-  //       'method': 'write',
-  //       'args': [
-  //         [activityId],
-  //         updates,
-  //       ],
-  //       'kwargs': {},
-
 
   /// Delete an activity
   Future<void> deleteActivity(int activityId) async {
@@ -156,9 +162,7 @@ class ActivityService {
         ],
         'kwargs': {},
       });
-
     } catch (e) {
-
       rethrow;
     }
   }
@@ -175,13 +179,10 @@ class ActivityService {
         },
       });
 
-      for (var activityType in result) {
-
-      }
+      for (var activityType in result) {}
 
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
-
       rethrow;
     }
   }
@@ -200,7 +201,6 @@ class ActivityService {
 
       return (result as List).cast<Map<String, dynamic>>();
     } catch (e) {
-
       rethrow;
     }
   }
@@ -225,7 +225,6 @@ class ActivityService {
 
       return result as int;
     } catch (e) {
-
       return 0;
     }
   }
@@ -253,7 +252,6 @@ class ActivityService {
 
       return result as int;
     } catch (e) {
-
       return 0;
     }
   }
@@ -281,7 +279,6 @@ class ActivityService {
 
       return result as int;
     } catch (e) {
-
       return 0;
     }
   }
@@ -323,7 +320,6 @@ class ActivityService {
         'planned': planned,
       };
     } catch (e) {
-
       return {'total': 0, 'overdue': 0, 'today': 0, 'planned': 0};
     }
   }
@@ -331,7 +327,6 @@ class ActivityService {
   /// Test method to check for email activities in the system
   Future<void> testEmailActivities() async {
     try {
-
       // First, get all activity types and look for email-related ones
       final activityTypes = await getActivityTypes();
       final emailActivityTypes = activityTypes.where((type) {
@@ -339,9 +334,7 @@ class ActivityService {
         return name.contains('email') || name.contains('mail');
       }).toList();
 
-      for (var emailType in emailActivityTypes) {
-
-      }
+      for (var emailType in emailActivityTypes) {}
 
       // Now search for any email activities in the system
       if (emailActivityTypes.isNotEmpty) {
@@ -366,7 +359,7 @@ class ActivityService {
               'res_id',
               'state',
             ],
-            'limit': 10, // Just get a few examples
+            'limit': 10,
           },
         });
 
@@ -376,11 +369,8 @@ class ActivityService {
               activityTypeInfo is List && activityTypeInfo.length > 1
               ? activityTypeInfo[1].toString()
               : 'Unknown';
-
         }
       }
-    } catch (e) {
-
-    }
+    } catch (e) {}
   }
 }
