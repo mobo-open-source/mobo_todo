@@ -3,6 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'device_user_agent.dart';
+
 /// Network service providing custom HTTP clients with configurable SSL bypass
 /// for connecting to Odoo servers with self-signed certificates
 class NetworkService {
@@ -23,10 +25,10 @@ class NetworkService {
       final httpClient = HttpClient()
         ..badCertificateCallback =
             (X509Certificate cert, String host, int port) => true;
-      return IOClient(httpClient);
+      return DeviceUserAgentClient(IOClient(httpClient));
     } else {
       // Use default HTTP client but ensure it's a BaseClient
-      return IOClient(HttpClient());
+      return DeviceUserAgentClient(IOClient(HttpClient()));
     }
   }
 

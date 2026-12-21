@@ -255,10 +255,7 @@ class SwitchAccountWidget extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           'Remove',
-                          style: TextStyle(
-                            color: Colors.red[60],
-                            fontSize: 14,
-                          ),
+                          style: TextStyle(color: Colors.red[60], fontSize: 14),
                         ),
                       ],
                     ),
@@ -569,7 +566,18 @@ class SwitchAccountWidget extends StatelessWidget {
       );
       if (restored != null) {
         await sessionService.updateSessionDirectly(restored);
-        if (await sessionService.isRestoredSessionLive(restored.userId)) {
+        final bool live;
+        try {
+          live = await sessionService.isRestoredSessionLive(restored.userId);
+        } catch (_) {
+          // Unreachable: back to the account that was active, and the error
+          // says why.
+          if (previousSession != null) {
+            await sessionService.updateSessionDirectly(previousSession);
+          }
+          rethrow;
+        }
+        if (live) {
           // A live cookie never goes through authenticate(), which is where
           // the expiry check lives for a password login, so it is made here
           // on the account that was just made active — and undone the same
@@ -581,18 +589,21 @@ class SwitchAccountWidget extends StatelessWidget {
             throw const DatabaseExpiredException();
           }
           status = LoginStatus.success;
-        } else if (previousSession != null) {
-          // The cookie is dead. Put the account that was active back before
-          // falling through to a real login, so a failure there can't leave
-          // the app pointed at a half-restored session.
-          await sessionService.updateSessionDirectly(previousSession);
+        } else {
+          // The server ended this session, perhaps on purpose (Odoo's
+          // Preferences → Devices → Log out), so it is not replaced by a
+          // quiet password login: back to the account that was active, and
+          // the user is asked to sign in to this one again.
+          if (previousSession != null) {
+            await sessionService.updateSessionDirectly(previousSession);
+          }
+          throw Exception('Authentication failed');
         }
       }
 
-      // A real password login only when there was no usable stored session,
-      // or the restored one turned out to be dead. This is the only path
-      // that can raise a 2FA challenge, and it no longer runs on every
-      // switch.
+      // A real password login only for a saved record too old to rebuild a
+      // session from. This is the only path that can raise a 2FA challenge,
+      // and it no longer runs on every switch.
       if (status != LoginStatus.success) {
         status = await OdooSessionManager.loginAndSaveSession(
           serverUrl: account['serverUrl'],
@@ -797,7 +808,6 @@ class SwitchAccountWidget extends StatelessWidget {
           'Are you sure you want to remove ${account['userName']} from your saved accounts?',
       confirmText: 'Remove',
       cancelText: 'Cancel',
-
     );
 
     if (confirmed != true) return;

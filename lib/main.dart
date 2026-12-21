@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart'
     show FlutterQuillLocalizations;
 import 'package:mobo_todo/core/providers/logout_view_model.dart';
+import 'package:mobo_todo/core/services/device_user_agent.dart';
 import 'package:mobo_todo/core/services/fresh_install_guard.dart';
+import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/core/services/session_service.dart';
 import 'package:mobo_todo/core/theme/theme_provider.dart';
 import 'package:mobo_todo/features/company/providers/company_provider.dart';
 import 'package:mobo_todo/features/login/pages/credentials_screen.dart';
+import 'package:mobo_todo/features/login/pages/server_setup_screen.dart';
 import 'package:mobo_todo/features/profile/providers/profile_provider.dart';
 import 'package:mobo_todo/features/settings/providers/settings_provider.dart';
 import 'package:mobo_todo/core/theme/app_theme.dart';
@@ -48,6 +53,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Before anything reads saved sessions or passwords.
   await FreshInstallGuard.run();
+  // Before the first request, so Odoo's Devices list names this phone.
+  await DeviceUserAgent.init();
   runApp(
     MultiProvider(
       providers: [
@@ -82,13 +89,72 @@ Future<void> main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  bool _wasBackgrounded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    OdooSessionManager.onSessionEnded = _onSessionEnded;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    OdooSessionManager.onSessionEnded = null;
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _wasBackgrounded = true;
+    if (state == AppLifecycleState.resumed && _wasBackgrounded) {
+      _wasBackgrounded = false;
+      // The session may have been ended in Odoo while the app was away
+      // (Preferences → Devices → Log out); land on the server screen now
+      // rather than at the next refresh.
+      unawaited(OdooSessionManager.verifySession());
+    }
+  }
+
+  /// The server ended the session (Odoo's Preferences → Devices → Log out, a
+  /// password change, `db_name` moving to another database): sign out of
+  /// that account and open the server screen with the reason.
+  ///
+  /// The same steps as the logout dialog, except the server-side end (the
+  /// server already did it) and the other saved accounts, which stay.
+  Future<void> _onSessionEnded() async {
+    final context = navigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      context.read<DashBoardProvider>().clearProvider();
+      context.read<TaskProvider>().clearProvider();
+      context.read<ActivityProvider>().clearProvider();
+    }
+    await SessionService.instance.signOutEndedSession();
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => const ServerSetupScreen(
+          initialError: SessionEndedException.userMessage,
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
       builder: (context, provider, child) {
         return MaterialApp(
+          navigatorKey: navigatorKey,
           scaffoldMessengerKey: scaffoldMessengerKey,
           navigatorObservers: [_KeyboardDismissingNavigatorObserver()],
           debugShowCheckedModeBanner: false,

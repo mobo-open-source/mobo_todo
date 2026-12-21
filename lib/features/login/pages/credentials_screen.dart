@@ -21,6 +21,7 @@ import '../../../shared/widgets/dialogs/access_denied_dialog.dart';
 import '../../../shared/widgets/dialogs/module_missing_dialog.dart';
 import '../../../shared/widgets/loaders/loading_widget.dart';
 import '../providers/login_provider.dart';
+import '../services/odoo_server_database.dart';
 import '../utils/auth_failure.dart';
 import 'login_layout.dart';
 
@@ -52,6 +53,10 @@ class CredentialsScreen extends StatefulWidget {
   /// message is shown here instead.
   final bool fromServerSetup;
 
+  /// The server hides its database list and picks its own database, so
+  /// [database] is empty and the name is learnt while signing in.
+  final bool serverPicksDatabase;
+
   const CredentialsScreen({
     super.key,
     required this.url,
@@ -60,6 +65,7 @@ class CredentialsScreen extends StatefulWidget {
     this.prefilledUsername,
     this.provider,
     this.fromServerSetup = false,
+    this.serverPicksDatabase = false,
   });
 
   @override
@@ -113,6 +119,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       // domain field — which the protocol selector then prefixed a second
       // time when the URL was rebuilt.
       _provider.setUrlFromFullUrl(widget.url);
+      _provider.serverPicksDatabase = widget.serverPicksDatabase;
       _provider.setDatabase(widget.database);
 
       if (widget.prefilledUsername != null &&
@@ -375,17 +382,35 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       String serverUrl = widget.url.isNotEmpty
           ? widget.url
           : (current?.serverUrl ?? '');
-      String database = widget.database.isNotEmpty
+      // Learnt while signing in when the server picks its own database.
+      String database = widget.serverPicksDatabase
+          ? ''
+          : widget.database.isNotEmpty
           ? widget.database
           : (current?.database ?? '');
 
       serverUrl = _ensureScheme(serverUrl);
 
-      if (serverUrl.isEmpty || database.isEmpty) {
+      if (serverUrl.isEmpty ||
+          (database.isEmpty && !widget.serverPicksDatabase)) {
         provider.errorMessage =
             'Server URL or Database is missing. Please go back and try again.';
         biometricContext.endAccountOperation('add_account');
         return false;
+      }
+
+      // A server that hides its database list names the database it picks
+      // only to a signed-in user, so the account signs in through Odoo's
+      // login form and that session is kept as the sign-in.
+      String? sessionId;
+      if (widget.serverPicksDatabase) {
+        final signIn = await provider.signInOnServerDatabase(
+          serverUrl: serverUrl,
+          login: provider.emailController.text.trim(),
+          password: provider.passwordController.text,
+        );
+        database = signIn.database;
+        sessionId = signIn.sessionId;
       }
 
       final newSession = await OdooSessionManager.authenticate(
@@ -393,6 +418,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         database: database,
         username: provider.emailController.text.trim(),
         password: provider.passwordController.text,
+        sessionId: sessionId,
       );
 
       if (newSession == null) {
@@ -485,8 +511,15 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       provider.errorMessage = DatabaseExpiredException.message;
       biometricContext.endAccountOperation('add_account');
       return false;
+    } on ServerDatabaseSignInException catch (e) {
+      // Refused while learning the database, before anything was changed.
+      provider.errorMessage = e.message;
+      biometricContext.endAccountOperation('add_account');
+      return false;
     } catch (e) {
-      if (isTwoFactorError(e)) {
+      // With the database still unknown, the code screen signs in through
+      // the login form, which needs no name.
+      if (e is ServerDatabaseTwoFactorRequired || isTwoFactorError(e)) {
         // The account operation is deliberately left open across this hop:
         // ending it starts the biometric grace period, which would let the
         // app lock fire while the user is still entering their OTP. The OTP

@@ -53,15 +53,16 @@ class _AppEntryState extends State<AppEntry> {
     bool forceServerSetup = false;
     bool signedOut = false;
     bool moduleMissingOnResume = false;
+    bool sessionEnded = false;
 
     if (isLoggedIn) {
       sessionValid = await OdooSessionManager.isSessionValid();
 
       if (sessionValid) {
         try {
-          final client = await OdooSessionManager.getClientEnsured();
-
-          final sessionInfo = await client.callRPC(
+          // Through the session manager, so a session the server ended while
+          // the app was closed signs out here rather than at the first screen.
+          final sessionInfo = await OdooSessionManager.safeCallRPC(
             '/web/session/get_session_info',
             'call',
             {},
@@ -82,6 +83,7 @@ class _AppEntryState extends State<AppEntry> {
               'forceServerSetup': false,
               'moduleMissingOnResume': false,
               'databaseExpired': true,
+              'sessionEnded': false,
             };
           }
 
@@ -122,6 +124,9 @@ class _AppEntryState extends State<AppEntry> {
               TodoAccessService.setPendingSignOutMessage(accessDenial.message);
             }
           }
+        } on SessionEndedException {
+          // Already signed out by the session manager's handler.
+          sessionEnded = true;
         } catch (_) {
           // The session could not be reached at all — send the user to the
           // server-setup screen to retry rather than signing them out.
@@ -131,11 +136,12 @@ class _AppEntryState extends State<AppEntry> {
     }
 
     return {
-      'isLoggedIn': isLoggedIn && sessionValid && !signedOut,
+      'isLoggedIn': isLoggedIn && sessionValid && !signedOut && !sessionEnded,
       'biometricEnabled': biometricEnabled,
       'forceServerSetup': forceServerSetup,
       'moduleMissingOnResume': moduleMissingOnResume,
       'databaseExpired': false,
+      'sessionEnded': sessionEnded,
     };
   }
 
@@ -158,9 +164,16 @@ class _AppEntryState extends State<AppEntry> {
         final forceServerSetup = data['forceServerSetup'] as bool;
         final moduleMissingOnResume = data['moduleMissingOnResume'] as bool;
         final databaseExpired = data['databaseExpired'] as bool;
+        final sessionEnded = data['sessionEnded'] as bool;
 
         if (forceServerSetup) {
           return const ServerSetupScreen();
+        }
+
+        if (sessionEnded) {
+          return const ServerSetupScreen(
+            initialError: SessionEndedException.userMessage,
+          );
         }
 
         // Already signed out in `_checkAuthStatus`; the screen only needs to

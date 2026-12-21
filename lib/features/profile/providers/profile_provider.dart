@@ -8,6 +8,7 @@ import '../../../core/odoo/odoo_compat.dart';
 import '../../../core/odoo/odoo_version.dart';
 import '../../../core/services/odoo_session_manager.dart';
 import '../../../core/services/session_service.dart';
+import '../../login/services/odoo_server_database.dart';
 import '../../../core/utils/base64_utils.dart';
 import '../../../core/utils/odoo_binary.dart';
 
@@ -1147,7 +1148,7 @@ class ProfileProvider extends ChangeNotifier {
   Future<void> logout() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
+      await OdooServerDatabase.clearPreferencesKeepingDatabases(prefs);
     } catch (e) {
       _error = 'Logout failed: $e';
       rethrow;

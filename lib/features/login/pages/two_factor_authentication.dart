@@ -478,11 +478,20 @@ class _TotpPageState extends State<TotpPage> {
     // so the active client is never left pointed at a rejected account.
     final previousSession = await OdooSessionManager.getCurrentSession();
 
+    // Empty when the server picks its own database; the session names it.
+    final database = widget.database.isNotEmpty
+        ? widget.database
+        : '${sessionInfo['db'] ?? ''}';
+    if (database.isEmpty) {
+      _fail('Sign-in could not be completed. Please try again.');
+      return false;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sessionId', sessionId);
     await prefs.setString('username', widget.username);
     await prefs.setString('url', widget.serverUrl);
-    await prefs.setString('database', widget.database);
+    await prefs.setString('database', database);
     await prefs.setBool('isLoggedIn', true);
     await prefs.setInt('loginTimestamp', DateTime.now().millisecondsSinceEpoch);
 
@@ -495,7 +504,7 @@ class _TotpPageState extends State<TotpPage> {
     // screen here relies on.
     final status = await OdooSessionManager.loginAndSaveSession(
       serverUrl: widget.serverUrl,
-      database: widget.database,
+      database: database,
       userLogin: widget.username.trim(),
       password: widget.password.trim(),
       sessionId: sessionId,

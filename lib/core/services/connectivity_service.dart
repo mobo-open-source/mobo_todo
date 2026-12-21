@@ -1,11 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 
 /// Centralized connectivity service to check device network status and real internet access.
 class ConnectivityService {
   ConnectivityService._();
   static final ConnectivityService instance = ConnectivityService._();
+
+  /// Test hook: when true, [ensureInternetOrThrow] and [ensureServerReachable]
+  /// pass without probing, so a sign-in can run against a fake server.
+  @visibleForTesting
+  static bool assumeReachableForTesting = false;
 
   final Connectivity _connectivity = Connectivity();
   final StreamController<bool> _internetController =
@@ -92,6 +98,7 @@ class ConnectivityService {
 
   /// Ensures internet is reachable, else throws [NoInternetException].
   Future<void> ensureInternetOrThrow() async {
+    if (assumeReachableForTesting) return;
     final net = await isNetworkAvailable();
     if (!net) {
       throw NoInternetException(
@@ -108,6 +115,7 @@ class ConnectivityService {
 
   /// Ensures the specified server host is reachable via DNS.
   Future<void> ensureServerReachable(String serverUrl) async {
+    if (assumeReachableForTesting) return;
     try {
       final uri = Uri.parse(serverUrl);
       final host = uri.host.isNotEmpty ? uri.host : serverUrl;

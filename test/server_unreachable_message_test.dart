@@ -177,4 +177,26 @@ void main() {
       expect(message, startsWith('Server not found.'));
     });
   });
+
+  group('a server that hides its database list', () {
+    testWidgets('with nothing to fall back on, it says what Odoo says', (
+      tester,
+    ) async {
+      // The binding's stand-in HTTP client answers the login page with a
+      // 400, so the server picks no database, and nothing is remembered.
+      final message = await messageFor(
+        tester,
+        host: 'erp.example.com',
+        error: const DatabaseListingDisabledException(
+          'The listing database is currently disabled.',
+        ),
+        protocol: 'https://',
+      );
+
+      expect(
+        message,
+        'The database manager has been disabled by the administrator',
+      );
+    });
+  });
 }
