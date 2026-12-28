@@ -3,6 +3,7 @@ import 'package:mobo_todo/core/theme/app_surfaces.dart';
 import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Placeholder shown while a task card loads.
 class TaskCardShimmer extends StatelessWidget {
   final double screenHeight;
   final bool isDarkmode;

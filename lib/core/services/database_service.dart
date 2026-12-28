@@ -17,6 +17,10 @@ class DatabaseListingDisabledException implements Exception {
 
 /// Service for fetching database lists directly from Odoo servers via RPC.
 class DatabaseService {
+  /// For the answer and for reading it: a server that accepts the connection
+  /// and then says nothing would keep it open for good.
+  static const Duration _answerLimit = Duration(seconds: 15);
+
   /// Fetches the list of available databases for a given [url].
   ///
   /// Transport failures are rethrown *unchanged* — [SocketException],
@@ -54,8 +58,11 @@ class DatabaseService {
         jsonEncode({'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1}),
       );
 
-      final response = await request.close();
-      responseBody = await response.transform(utf8.decoder).join();
+      final response = await request.close().timeout(_answerLimit);
+      responseBody = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_answerLimit);
     } finally {
       httpClient.close(force: true);
     }

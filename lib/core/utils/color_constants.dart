@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 @Deprecated(
   'Use AppTheme and StatusColors instead — see the UI style guide §1.',
 )
+/// The app's colours.
 class ColorConstants {
   /// Brand colour. Was `#BE3456`; now the guide's `#C03355`.
   static const Color primaryRed = AppTheme.primaryColor;

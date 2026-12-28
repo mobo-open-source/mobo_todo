@@ -946,6 +946,7 @@ class _MoboSingleSelectFieldState<T> extends State<MoboSingleSelectField<T>>
   }
 }
 
+/// List of options of which one can be picked.
 class _MoboSingleSelectPanel<T> extends StatefulWidget {
   final String title;
   final List<MoboSelectOption<T>> options;

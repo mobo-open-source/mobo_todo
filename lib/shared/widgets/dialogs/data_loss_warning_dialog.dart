@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobo_todo/shared/widgets/forms/mobo_dialog_actions.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+/// Warns that continuing will lose unsaved data.
 class DataLossWarningDialog extends StatelessWidget {
   final String title;
   final String message;

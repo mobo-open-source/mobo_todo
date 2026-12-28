@@ -175,7 +175,9 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
               widget.initialDatabase!.isNotEmpty) {
             provider.setDatabase(widget.initialDatabase);
             if (provider.isValidUrl(provider.urlController.text)) {
-              Future.microtask(() => provider.fetchDatabaseList());
+              Future.microtask(
+                () => provider.fetchDatabaseListFor(widget.initialDatabase),
+              );
             }
           }
         }
@@ -216,6 +218,8 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                           !(provider.urlCheck &&
                               provider.dropdownItems.isNotEmpty),
                       onSuggestionSelected: (String selection) {
+                        provider.clearError();
+                        provider.clearSettledDatabase();
                         provider.setUrlFromFullUrl(selection);
 
                         provider.seedUrlToHistory(selection);
@@ -231,8 +235,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
 
                         if (domain.trim().isNotEmpty) {
                           _urlDebounce?.cancel();
-                          if (!provider.isLoadingDatabases &&
-                              provider.isValidUrl(domain)) {
+                          if (provider.isValidUrl(domain)) {
                             setState(() {
                               dbHasError = false;
                               inlineError = null;
@@ -252,6 +255,8 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                         selectedProtocol: provider.selectedProtocol,
                         isLoading: provider.isLoadingDatabases,
                         onProtocolAutoDetected: () {
+                          provider.clearError();
+                          provider.clearSettledDatabase();
                           setState(() {
                             _awaitingSuggestionSelection = false;
                             inlineError = null;
@@ -299,11 +304,14 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
                             _urlDebounce?.cancel();
                             provider.clearDatabaseList();
                           } else {
+                            provider.clearSettledDatabase();
                             _scheduleDatabaseFetch(provider);
                           }
                         },
                         onProtocolChanged: (protocol) {
                           provider.setProtocol(protocol);
+                          provider.clearError();
+                          provider.clearSettledDatabase();
                           if (_notice != null) setState(() => _notice = null);
                           _scheduleDatabaseFetch(provider);
                         },
@@ -396,6 +404,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen>
   }
 }
 
+/// Text field that suggests previously used values while typing.
 class _CustomAutocompleteField extends StatefulWidget {
   final TextEditingController controller;
   final List<String> suggestions;

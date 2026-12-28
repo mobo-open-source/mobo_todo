@@ -487,12 +487,12 @@ class _TotpPageState extends State<TotpPage> {
       return false;
     }
 
+    // The session itself is saved by loginAndSaveSession below, once it is
+    // complete: written here, a sign-in that then fails would leave this
+    // account's session id under the one that is still signed in.
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sessionId', sessionId);
     await prefs.setString('username', widget.username);
     await prefs.setString('url', widget.serverUrl);
-    await prefs.setString('database', database);
-    await prefs.setBool('isLoggedIn', true);
     await prefs.setInt('loginTimestamp', DateTime.now().millisecondsSinceEpoch);
 
     if (!mounted) return false;
@@ -535,7 +535,23 @@ class _TotpPageState extends State<TotpPage> {
       }
     }
 
-    final todoInstalled = await accessService.isTodoModuleInstalled();
+    final bool todoInstalled;
+    final AccessDenial? denial;
+    try {
+      // A session that ends during these checks is the new one, not that of
+      // the account that was active: nobody is signed out for it.
+      todoInstalled = await OdooSessionManager.withoutEndingSession(
+        accessService.isTodoModuleInstalled,
+      );
+      denial = todoInstalled
+          ? await OdooSessionManager.withoutEndingSession(
+              accessService.checkUserAccess,
+            )
+          : null;
+    } catch (_) {
+      await rollback();
+      rethrow;
+    }
     if (!todoInstalled) {
       await rollback();
       if (!mounted) return false;
@@ -549,7 +565,6 @@ class _TotpPageState extends State<TotpPage> {
       return false;
     }
 
-    final denial = await accessService.checkUserAccess();
     if (denial != null) {
       await rollback();
       if (!mounted) return false;

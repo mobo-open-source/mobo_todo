@@ -33,6 +33,7 @@ import 'package:mobo_todo/features/task%20screen/widgets/task_filter_sheet.dart'
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Tasks tab: the to-dos, with search, filters and grouping.
 class TaskScreen extends StatefulWidget {
   const TaskScreen({super.key});
 
@@ -681,6 +682,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
+/// Search field in the app's style.
 class ActivityTextField extends StatelessWidget {
   final bool isdarkmode;
   final FocusNode? focusNode;

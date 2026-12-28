@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import 'device_user_agent.dart';
 
+/// Requests a password reset email through Odoo's own web form.
 class ResetPasswordService {
   static Future<Map<String, dynamic>> sendResetPasswordEmail({
     required String serverUrl,

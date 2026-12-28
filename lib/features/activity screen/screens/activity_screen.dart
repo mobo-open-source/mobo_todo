@@ -13,6 +13,7 @@ import 'package:mobo_todo/shared/widgets/errors/offline_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Activities tab: every activity of the user's to-dos.
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+/// Settings row whose value is picked from a list of Odoo records.
 class OdooDropdownTile extends StatelessWidget {
   final String title;
   final String subtitle;

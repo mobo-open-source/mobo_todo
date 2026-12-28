@@ -1,3 +1,4 @@
+/// A task in the dashboard's recent list.
 class RecentTaskModel {
   final int id;
   final String name;

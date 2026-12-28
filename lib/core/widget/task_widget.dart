@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 
 import 'shimmer_widgets/all_task_card_widget.dart';
 
+/// Card for one task in a list.
 class TasksListCard extends StatelessWidget {
   final TaskModel task;
   final bool isDarkmode;

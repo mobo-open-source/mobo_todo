@@ -12,6 +12,7 @@ import 'package:mobo_todo/features/login/pages/two_factor_authentication.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+import '../../../core/models/appsession.dart';
 import '../../../core/services/session_service.dart';
 import '../../../core/services/odoo_session_manager.dart';
 import '../../../core/services/biometric_context_service.dart';
@@ -21,6 +22,7 @@ import '../../../shared/widgets/dialogs/common_dialog.dart';
 import '../../../shared/widgets/snackbars/custom_snackbar.dart';
 import '../../../shared/widgets/odoo_avatar.dart';
 
+/// Lists the saved accounts to switch to, add or remove.
 class SwitchAccountWidget extends StatelessWidget {
   const SwitchAccountWidget({super.key});
 
@@ -432,7 +434,8 @@ class SwitchAccountWidget extends StatelessWidget {
           return;
         }
 
-        if (errorMsg.contains('authentication') ||
+        if (e is SessionEndedException ||
+            errorMsg.contains('authentication') ||
             errorMsg.contains('password') ||
             errorMsg.contains('credentials')) {
           Navigator.push(
@@ -539,14 +542,23 @@ class SwitchAccountWidget extends StatelessWidget {
     final biometricContext = BiometricContextService();
     biometricContext.startAccountOperation('account_switch');
 
+    // Set right before another account is made active, until that one is
+    // accepted: the account being moved to is gated below, and a rejected one
+    // has to be rolled back to whatever was active rather than left as the
+    // session.
+    AppSessionData? previousSession;
+
+    Future<void> rollback() async {
+      final previous = previousSession;
+      previousSession = null;
+      if (previous != null) {
+        await sessionService.updateSessionDirectly(previous);
+      }
+    }
+
     try {
       final username =
           account['username']?.toString() ?? account['userName']?.toString();
-
-      // Snapshotted before the switch: the account being moved to is
-      // gated below, and a rejected one has to be rolled back to whatever
-      // was active rather than left as the session.
-      final previousSession = await OdooSessionManager.getCurrentSession();
 
       final password = await sessionService
           .retrievePasswordWithMultiplePatterns(account);
@@ -557,54 +569,40 @@ class SwitchAccountWidget extends StatelessWidget {
 
       LoginStatus status = LoginStatus.failed;
 
-      // Reinstate the saved session first. An account whose cookie is still
-      // valid never touches its password, so switching to it is one cheap
-      // RPC — and a 2FA account is never asked for a code again.
+      // Try the saved session first. An account whose cookie is still valid
+      // never touches its password, so switching to it is one cheap RPC — and
+      // a 2FA account is never asked for a code again.
       final restored = sessionService.buildSessionFromStoredAccount(
         account,
         password,
       );
       if (restored != null) {
-        await sessionService.updateSessionDirectly(restored);
-        final bool live;
-        try {
-          live = await sessionService.isRestoredSessionLive(restored.userId);
-        } catch (_) {
-          // Unreachable: back to the account that was active, and the error
-          // says why.
-          if (previousSession != null) {
-            await sessionService.updateSessionDirectly(previousSession);
-          }
-          rethrow;
-        }
-        if (live) {
-          // A live cookie never goes through authenticate(), which is where
-          // the expiry check lives for a password login, so it is made here
-          // on the account that was just made active — and undone the same
-          // way a dead cookie is if it fails.
-          if (await sessionService.isRestoredDatabaseExpired()) {
-            if (previousSession != null) {
-              await sessionService.updateSessionDirectly(previousSession);
-            }
-            throw const DatabaseExpiredException();
-          }
-          status = LoginStatus.success;
-        } else {
+        // Asked before the account is made active, so nothing the app does
+        // meanwhile runs on a session that may be over. A server that can't
+        // tell throws, and the error says why.
+        if (!await sessionService.isRestoredSessionLive(restored)) {
           // The server ended this session, perhaps on purpose (Odoo's
           // Preferences → Devices → Log out), so it is not replaced by a
-          // quiet password login: back to the account that was active, and
-          // the user is asked to sign in to this one again.
-          if (previousSession != null) {
-            await sessionService.updateSessionDirectly(previousSession);
-          }
+          // quiet password login: the user is asked to sign in to this
+          // account again.
           throw Exception('Authentication failed');
         }
+        previousSession = await OdooSessionManager.getCurrentSession();
+        await sessionService.updateSessionDirectly(restored);
+        // A live cookie never goes through authenticate(), which is where the
+        // expiry check lives for a password login, so it is made here on the
+        // account that was just made active.
+        if (await sessionService.isRestoredDatabaseExpired()) {
+          throw const DatabaseExpiredException();
+        }
+        status = LoginStatus.success;
       }
 
       // A real password login only for a saved record too old to rebuild a
       // session from. This is the only path that can raise a 2FA challenge,
       // and it no longer runs on every switch.
       if (status != LoginStatus.success) {
+        previousSession = await OdooSessionManager.getCurrentSession();
         status = await OdooSessionManager.loginAndSaveSession(
           serverUrl: account['serverUrl'],
           database: account['database'],
@@ -659,35 +657,38 @@ class SwitchAccountWidget extends StatelessWidget {
       // without To-do access cannot use this app at all: roll back to the
       // account that was active and report it, rather than landing on a
       // screen whose own check would sign every account out on arrival.
+      //
+      // A session that ends during these checks is the one switched to: the
+      // user is asked to sign in to that account, and stays signed in to the
+      // one that was active.
       final accessService = TodoAccessService();
-      final todoInstalled = await accessService.isTodoModuleInstalled();
+      final todoInstalled = await OdooSessionManager.withoutEndingSession(
+        accessService.isTodoModuleInstalled,
+      );
       final denial = todoInstalled
-          ? await accessService.checkUserAccess()
+          ? await OdooSessionManager.withoutEndingSession(
+              accessService.checkUserAccess,
+            )
           : null;
 
       if (!todoInstalled || denial != null) {
-        if (previousSession != null) {
-          await OdooSessionManager.updateSession(previousSession);
-          sessionService.updateSession(previousSession);
-        }
-        // The catch below ends the biometric account operation for every
-        // way out of this method, this one included.
+        // The catch below rolls back and ends the biometric account operation
+        // for every way out of this method, this one included.
         throw AccountAccessDeniedException(denial ?? AccessDenial.noTodoAccess);
       }
 
+      await OdooSessionManager.getAllowedCompaniesList();
       final newSession = await OdooSessionManager.getCurrentSession();
       if (newSession != null) {
-        await OdooSessionManager.getAllowedCompaniesList();
-
         final fixedSession = newSession.copyWith(
           selectedCompanyId: newSession.companyId,
           allowedCompanyIds: newSession.allowedCompanyIds,
         );
 
-        await fixedSession.saveToPrefs();
         await OdooSessionManager.updateSession(fixedSession);
         sessionService.updateSession(fixedSession);
       }
+      previousSession = null;
 
       if (context.mounted) {
         Navigator.pop(context);
@@ -702,6 +703,7 @@ class SwitchAccountWidget extends StatelessWidget {
         biometricContext.endAccountOperation('account_switch');
       }
     } catch (e) {
+      await rollback();
       biometricContext.endAccountOperation('account_switch');
       rethrow;
     }

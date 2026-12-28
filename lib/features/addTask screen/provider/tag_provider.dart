@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/tag_model.dart';
 
+/// Loads, searches and selects the task tags.
 class TagProvider with ChangeNotifier {
   List<TaskTag> tagList = [];
   List<TaskTag> selectedTagItems = [];

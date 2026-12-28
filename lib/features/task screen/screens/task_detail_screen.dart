@@ -578,6 +578,7 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
+/// Heading above a section of the task details.
 class _SectionTitle extends StatelessWidget {
   final String text;
 

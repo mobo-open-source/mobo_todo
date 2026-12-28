@@ -25,6 +25,7 @@ import 'package:mobo_todo/shared/widgets/errors/offline_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Home tab: the task counts, overview and recent tasks.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
   @override

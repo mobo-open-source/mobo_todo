@@ -14,6 +14,7 @@ import 'package:mobo_todo/features/activity%20screen/provider/old_acitivity_prov
 import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
 import 'package:provider/provider.dart';
 
+/// Dialog for scheduling an activity.
 class AddActivityDialog extends StatefulWidget {
   final int resId;
   final String model;

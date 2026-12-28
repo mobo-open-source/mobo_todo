@@ -373,12 +373,24 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     provider.setBusy(true);
 
     final biometricContext = BiometricContextService();
+    final sessionService = SessionService.instance;
+    final current = sessionService.currentSession;
+    // Set once the new account is the active one, until it is accepted.
+    var undoNeeded = false;
+
+    Future<void> rollback() async {
+      if (!undoNeeded) return;
+      undoNeeded = false;
+      if (current != null) {
+        await OdooSessionManager.updateSession(current);
+      } else {
+        await OdooSessionManager.logout();
+      }
+    }
 
     try {
       biometricContext.startAccountOperation('add_account');
 
-      final sessionService = SessionService.instance;
-      final current = sessionService.currentSession;
       String serverUrl = widget.url.isNotEmpty
           ? widget.url
           : (current?.serverUrl ?? '');
@@ -427,6 +439,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         biometricContext.endAccountOperation('add_account');
         return false;
       }
+      undoNeeded = true;
 
       // OdooSessionManager.authenticate() already pointed the active session
       // at this new account the moment Odoo accepted the password — if the
@@ -439,22 +452,25 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       // (admins typically never bother granting them on a server that
       // doesn't have the module installed anyway). Portal/access is only
       // checked once the module is confirmed present.
+      //
+      // A session that ends during these checks is the new one, not that of
+      // the account that was active: nobody is signed out for it.
       final accessService = TodoAccessService();
-      final todoInstalled = await accessService.isTodoModuleInstalled();
+      final todoInstalled = await OdooSessionManager.withoutEndingSession(
+        accessService.isTodoModuleInstalled,
+      );
       if (!todoInstalled) {
-        if (current != null) {
-          await OdooSessionManager.updateSession(current);
-        }
+        await rollback();
         _lastAddAccountModuleMissing = true;
         biometricContext.endAccountOperation('add_account');
         return false;
       }
 
-      final denial = await accessService.checkUserAccess();
+      final denial = await OdooSessionManager.withoutEndingSession(
+        accessService.checkUserAccess,
+      );
       if (denial != null) {
-        if (current != null) {
-          await OdooSessionManager.updateSession(current);
-        }
+        await rollback();
         _lastAddAccountDenial = denial;
         provider.errorMessage = denial.message;
         biometricContext.endAccountOperation('add_account');
@@ -468,8 +484,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         selectedCompanyId: newSession.companyId,
         allowedCompanyIds: newSession.allowedCompanyIds,
       );
-      await fixedSession.saveToPrefs();
       await OdooSessionManager.updateSession(fixedSession);
+      undoNeeded = false;
 
       await sessionService.storeAccount(
         fixedSession,
@@ -517,6 +533,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       biometricContext.endAccountOperation('add_account');
       return false;
     } catch (e) {
+      await rollback();
+
       // With the database still unknown, the code screen signs in through
       // the login form, which needs no name.
       if (e is ServerDatabaseTwoFactorRequired || isTwoFactorError(e)) {

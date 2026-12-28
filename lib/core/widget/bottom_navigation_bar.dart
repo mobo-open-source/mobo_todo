@@ -151,6 +151,7 @@ class _BottomNavigState extends State<BottomNavig> {
   }
 }
 
+/// Icon and label of one bottom navigation tab.
 class _NavTab {
   final List<List<dynamic>> icon;
   final String label;

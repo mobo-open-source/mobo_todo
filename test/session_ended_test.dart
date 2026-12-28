@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobo_todo/core/models/appsession.dart';
 import 'package:mobo_todo/core/services/connectivity_status.dart';
+import 'package:mobo_todo/core/services/connectivity_service.dart';
 import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/core/services/session_service.dart';
 import 'package:odoo_rpc/odoo_rpc.dart';
@@ -66,7 +67,7 @@ void main() {
     OdooSessionManager.setSessionCallbacks(
       onSessionUpdated: service.updateSession,
       onSessionCleared: service.clearSession,
-      onSessionRotated: service.adoptRotatedSession,
+      onSessionIdRotated: service.adoptRotatedSessionId,
     );
     service.updateSession(session);
     service.storedAccounts
@@ -111,6 +112,22 @@ void main() {
         await expectLater(readUser(), throwsA(isA<SessionEndedException>()));
         expect(endedCalls, 1);
         expect(server.paths, isNot(contains('/web/session/authenticate')));
+      });
+    });
+
+    test('a 404 page while Odoo has no database keeps the session', () {
+      return online(() async {
+        await login();
+        server.callKw = _Answer.notFoundPage;
+        server.sessionInfo = _Answer.notFoundPage;
+        server.healthy = false;
+
+        await expectLater(
+          readUser(),
+          throwsA(isA<ServerUnreachableException>()),
+        );
+        expect(endedCalls, 0);
+        expect(await OdooSessionManager.getCurrentSession(), isNotNull);
       });
     });
 
@@ -316,6 +333,9 @@ enum _Answer {
 class _Server {
   _Answer callKw = _Answer.ok;
   _Answer sessionInfo = _Answer.ok;
+
+  /// Whether Odoo can reach its database, as its health page tells.
+  bool healthy = true;
   _Answer destroy = _Answer.ok;
 
   /// `Set-Cookie` header to attach to `call_kw` answers.
@@ -332,6 +352,12 @@ class _Server {
     if (path == '/web/session/destroy') {
       destroyed.add(request.headers['Cookie']);
       return _answer(destroy, null);
+    }
+    if (path == '/web/health') {
+      return http.Response(
+        jsonEncode({'status': healthy ? 'pass' : 'fail'}),
+        healthy ? 200 : 500,
+      );
     }
     if (path == '/web/session/get_session_info') {
       return _answer(sessionInfo, {'uid': 7, 'db': 'prod'});

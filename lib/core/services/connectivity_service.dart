@@ -144,6 +144,7 @@ class ConnectivityService {
       _currentServerUrl == null ? true : _lastServerReachable;
 }
 
+/// Thrown when the device has no internet connection.
 class NoInternetException implements Exception {
   final String message;
   NoInternetException(this.message);
@@ -151,6 +152,7 @@ class NoInternetException implements Exception {
   String toString() => 'NoInternetException: $message';
 }
 
+/// Thrown when the Odoo server doesn't answer.
 class ServerUnreachableException implements Exception {
   final String message;
   ServerUnreachableException(this.message);

@@ -8,6 +8,7 @@ import 'package:mobo_todo/shared/widgets/dialogs/common_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Card for one activity, with its done and cancel actions.
 class Activity_Widget extends StatelessWidget {
   final bool isDarkmode;
   final int? activityId;
@@ -288,6 +289,7 @@ class Activity_Widget extends StatelessWidget {
   }
 }
 
+/// Placeholder shown while an activity card loads.
 class ActivityCardShimmer extends StatelessWidget {
   final double screenWidth;
   final double screenHeight;

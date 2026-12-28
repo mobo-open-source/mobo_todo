@@ -9,6 +9,7 @@ import 'package:mobo_todo/features/task%20screen/provider/task_views.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/user_model.dart';
 import 'package:provider/provider.dart';
 
+/// State of the task form: assignees, dates and saving.
 class AddTaskProvider with ChangeNotifier {
   int userPage = 0;
   List<UserModel> userList = [];

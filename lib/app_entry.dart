@@ -50,7 +50,6 @@ class _AppEntryState extends State<AppEntry> {
     final biometricEnabled = prefs.getBool('biometric_enabled') ?? false;
 
     bool sessionValid = false;
-    bool forceServerSetup = false;
     bool signedOut = false;
     bool moduleMissingOnResume = false;
     bool sessionEnded = false;
@@ -62,11 +61,14 @@ class _AppEntryState extends State<AppEntry> {
         try {
           // Through the session manager, so a session the server ended while
           // the app was closed signs out here rather than at the first screen.
+          // A server that never answers one of these must not keep the app on
+          // the loader: it opens as usual (see the last catch).
+          const limit = Duration(seconds: 20);
           final sessionInfo = await OdooSessionManager.safeCallRPC(
             '/web/session/get_session_info',
             'call',
             {},
-          );
+          ).timeout(limit);
 
           // The first check on a resumed session, from the answer just
           // received (no extra request) and ahead of the module and access
@@ -80,7 +82,6 @@ class _AppEntryState extends State<AppEntry> {
             return {
               'isLoggedIn': false,
               'biometricEnabled': biometricEnabled,
-              'forceServerSetup': false,
               'moduleMissingOnResume': false,
               'databaseExpired': true,
               'sessionEnded': false,
@@ -94,9 +95,11 @@ class _AppEntryState extends State<AppEntry> {
           // on every dropped request.
 
           final accessService = TodoAccessService();
-          final todoInstalled = await accessService.isTodoModuleInstalled();
+          final todoInstalled = await accessService
+              .isTodoModuleInstalled()
+              .timeout(limit);
           final accessDenial = todoInstalled
-              ? await accessService.checkUserAccess()
+              ? await accessService.checkUserAccess().timeout(limit)
               : null;
 
           if (todoInstalled && accessDenial == null) {
@@ -104,11 +107,13 @@ class _AppEntryState extends State<AppEntry> {
             final currentSession = await OdooSessionManager.getCurrentSession();
 
             if (currentSession != null) {
-              await sessionService.storeAccount(
-                currentSession,
-                currentSession.password,
-                markAsCurrent: true,
-              );
+              await sessionService
+                  .storeAccount(
+                    currentSession,
+                    currentSession.password,
+                    markAsCurrent: true,
+                  )
+                  .timeout(limit, onTimeout: () {});
             }
           } else {
             // Both module-missing and portal/no-access are undone right
@@ -127,10 +132,13 @@ class _AppEntryState extends State<AppEntry> {
         } on SessionEndedException {
           // Already signed out by the session manager's handler.
           sessionEnded = true;
-        } catch (_) {
-          // The session could not be reached at all — send the user to the
-          // server-setup screen to retry rather than signing them out.
-          forceServerSetup = true;
+        } catch (e) {
+          // A server that failed to answer says nothing about the session, the
+          // module or the access: the app opens as usual, and its screens say
+          // that the server can't be reached.
+          if (ConnectivityStatus.isNetworkFailure(e)) {
+            ConnectivityStatus.instance.reportNetworkFailure();
+          }
         }
       }
     }
@@ -138,7 +146,6 @@ class _AppEntryState extends State<AppEntry> {
     return {
       'isLoggedIn': isLoggedIn && sessionValid && !signedOut && !sessionEnded,
       'biometricEnabled': biometricEnabled,
-      'forceServerSetup': forceServerSetup,
       'moduleMissingOnResume': moduleMissingOnResume,
       'databaseExpired': false,
       'sessionEnded': sessionEnded,
@@ -161,14 +168,9 @@ class _AppEntryState extends State<AppEntry> {
         final data = snapshot.data!;
         final isLoggedIn = data['isLoggedIn'] as bool;
         final biometricEnabled = data['biometricEnabled'] as bool;
-        final forceServerSetup = data['forceServerSetup'] as bool;
         final moduleMissingOnResume = data['moduleMissingOnResume'] as bool;
         final databaseExpired = data['databaseExpired'] as bool;
         final sessionEnded = data['sessionEnded'] as bool;
-
-        if (forceServerSetup) {
-          return const ServerSetupScreen();
-        }
 
         if (sessionEnded) {
           return const ServerSetupScreen(
