@@ -33,6 +33,7 @@ import 'package:mobo_todo/features/task%20screen/widgets/task_filter_sheet.dart'
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Tasks tab: the to-dos, with search, filters and grouping.
 class TaskScreen extends StatefulWidget {
   const TaskScreen({super.key});
 
@@ -41,6 +42,13 @@ class TaskScreen extends StatefulWidget {
 }
 
 class _TaskScreenState extends State<TaskScreen> {
+  /// Bumped when the avatar swaps between loading, photo and placeholder,
+  /// so a quick photo → loading → photo swap (a session ending resets the
+  /// profile) never gives the fading-out and incoming avatar the same key
+  /// ("Duplicate keys found" in the AnimatedSwitcher).
+  int _avatarSwaps = 0;
+  String? _avatarShape;
+
   TextEditingController titleController = TextEditingController();
   TextEditingController desccontroller = TextEditingController();
   TextEditingController deadlinecontroller = TextEditingController();
@@ -116,12 +124,17 @@ class _TaskScreenState extends State<TaskScreen> {
           builder: (context, profileProvider, child) {
             final userAvatar = profileProvider.userAvatar;
             final isLoading = profileProvider.isLoading && userAvatar == null;
+            final avatarShape = '$isLoading/${userAvatar != null}';
+            if (_avatarShape != null && _avatarShape != avatarShape) {
+              _avatarSwaps++;
+            }
+            _avatarShape = avatarShape;
             return IconButton(
               icon: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: isLoading
                     ? SizedBox(
-                        key: const ValueKey('avatar_loading'),
+                        key: ValueKey('avatar_loading_$_avatarSwaps'),
                         width: 32,
                         height: 32,
                         child: Shimmer.fromColors(
@@ -137,13 +150,13 @@ class _TaskScreenState extends State<TaskScreen> {
                       )
                     : (userAvatar != null
                           ? CircleAvatar(
-                              key: const ValueKey('avatar_with_image'),
+                              key: ValueKey('avatar_with_image_$_avatarSwaps'),
                               radius: 16,
                               backgroundColor: surfaces.cardMuted,
                               backgroundImage: MemoryImage(userAvatar),
                             )
                           : CircleAvatar(
-                              key: const ValueKey('avatar_placeholder'),
+                              key: ValueKey('avatar_placeholder_$_avatarSwaps'),
                               radius: 16,
                               backgroundColor: surfaces.cardMuted,
                               child: HugeIcon(
@@ -669,6 +682,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
+/// Search field in the app's style.
 class ActivityTextField extends StatelessWidget {
   final bool isdarkmode;
   final FocusNode? focusNode;

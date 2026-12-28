@@ -5,6 +5,7 @@ import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provid
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Dashboard tile with a task count.
 class TaskCountWidget extends StatelessWidget {
   final String title;
   final int Count;
@@ -106,6 +107,7 @@ class TaskCountWidget extends StatelessWidget {
   }
 }
 
+/// Placeholder shown while a count tile loads.
 class CountCardShimmer extends StatelessWidget {
   final double screenWidth;
   final bool isDarkTheme;

@@ -1,3 +1,4 @@
+/// A tag that can be put on a task.
 class TaskTag {
   final int id;
   final String name;

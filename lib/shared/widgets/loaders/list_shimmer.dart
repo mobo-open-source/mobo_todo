@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// The list layouts that [ListShimmer] can imitate.
 enum ShimmerType { standard, simple, product, search, settings, profile, form }
 
+/// Builds shimmer placeholders for lists that are loading.
 class ListShimmer {
   static Widget buildListItemShimmer(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

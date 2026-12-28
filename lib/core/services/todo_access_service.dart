@@ -1,3 +1,5 @@
+import 'package:odoo_rpc/odoo_rpc.dart' show OdooException;
+
 import 'odoo_session_manager.dart';
 
 /// Why [TodoAccessService.checkUserAccess] refused the currently
@@ -12,6 +14,7 @@ enum AccessDenial {
   noTodoAccess,
 }
 
+/// The message to show for an [AccessDenial].
 extension AccessDenialMessage on AccessDenial {
   /// What to tell the user, in the same words the login screens use.
   String get message => switch (this) {
@@ -74,6 +77,10 @@ class TodoAccessService {
   /// True if this app's backing module is installed on the connected server.
   /// Every task screen depends on `project.task`, so its absence means the
   /// app cannot function here at all.
+  ///
+  /// Only Odoo's own answer counts, here and in [checkUserAccess]: whatever a
+  /// server in trouble says must not sign the user out. A session it ended
+  /// is thrown as [SessionEndedException].
   Future<bool> isTodoModuleInstalled() async {
     try {
       final result = await OdooSessionManager.callKwWithCompany({
@@ -82,18 +89,62 @@ class TodoAccessService {
         'args': [
           [
             ['name', 'in', requiredModules],
-            ['state', '=', 'installed'],
+            // An administrator may be upgrading it right now.
+            [
+              'state',
+              'in',
+              ['installed', 'to upgrade'],
+            ],
           ],
         ],
         'kwargs': const {},
       });
-      return (result is int ? result : 0) > 0;
+      // Anything but a number is not an answer to the question.
+      return result is! int || result > 0;
+    } on SessionEndedException {
+      rethrow;
+    } on OdooException {
+      // Odoo shows the module list to administrators only.
+      return _hasTaskModel();
     } catch (_) {
       // A transient RPC failure must not be mistaken for "module missing" —
       // the caller would lock the user out over a network hiccup rather than
       // an actual server configuration problem.
       return true;
     }
+  }
+
+  /// Whether the server has `project.task`, the model [requiredModules] bring.
+  /// Any user may ask for a model's fields.
+  Future<bool> _hasTaskModel() async {
+    try {
+      await OdooSessionManager.callKwWithCompany({
+        'model': 'project.task',
+        'method': 'fields_get',
+        'args': [
+          ['id'],
+        ],
+        'kwargs': const {
+          'attributes': ['type'],
+        },
+      });
+      return true;
+    } on SessionEndedException {
+      rethrow;
+    } catch (e) {
+      // Odoo's fault for a model it does not have; the second one since 18.
+      final fault = _faultName(e);
+      return !fault.endsWith('KeyError') && !fault.endsWith('NotFound');
+    }
+  }
+
+  /// The type of the fault Odoo reports in [e], empty when it is not Odoo's.
+  /// Safer than the text: the traceback of another fault, or a proxy's page,
+  /// can hold the same words.
+  static String _faultName(Object e) {
+    final error = e is OdooException ? e.error : null;
+    final data = error is Map ? error['data'] : null;
+    return data is Map ? '${data['name']}' : '';
   }
 
   /// Returns the reason the current user is refused, or null when they may
@@ -137,7 +188,8 @@ class TodoAccessService {
         ],
         'kwargs': const {},
       });
-      if (isInternal != true) return AccessDenial.noTodoAccess;
+      // Only a plain "no" is Odoo refusing the user.
+      if (isInternal == false) return AccessDenial.noTodoAccess;
 
       // An internal user can still be denied `project.task` by record rules
       // or a stripped-down group set. Probed with the cheapest possible read;
@@ -154,18 +206,17 @@ class TodoAccessService {
           ],
           'kwargs': const {},
         });
+      } on SessionEndedException {
+        rethrow;
       } catch (e) {
-        final message = e.toString().toLowerCase();
-        final isAccessError =
-            message.contains('accesserror') ||
-            message.contains('access error') ||
-            message.contains('not allowed to access') ||
-            message.contains('do not have access') ||
-            message.contains("n'êtes pas autorisé");
-        if (isAccessError) return AccessDenial.noTodoAccess;
+        if (_faultName(e).endsWith('AccessError')) {
+          return AccessDenial.noTodoAccess;
+        }
       }
 
       return null;
+    } on SessionEndedException {
+      rethrow;
     } catch (_) {
       // Fail open: never lock a user out over a transient RPC failure. A
       // genuine denial is re-checked on every login/switch/resume, so it

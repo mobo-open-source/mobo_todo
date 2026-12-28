@@ -2,6 +2,7 @@ import 'package:isar_community/isar.dart';
 import 'package:mobo_todo/features/company/company_entity.dart';
 import 'package:mobo_todo/features/company/isar_database.dart';
 
+/// Reads and writes the companies stored on the device.
 class CompanyLocalDataSource {
   const CompanyLocalDataSource();
 

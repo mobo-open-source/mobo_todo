@@ -478,12 +478,21 @@ class _TotpPageState extends State<TotpPage> {
     // so the active client is never left pointed at a rejected account.
     final previousSession = await OdooSessionManager.getCurrentSession();
 
+    // Empty when the server picks its own database; the session names it.
+    final database = widget.database.isNotEmpty
+        ? widget.database
+        : '${sessionInfo['db'] ?? ''}';
+    if (database.isEmpty) {
+      _fail('Sign-in could not be completed. Please try again.');
+      return false;
+    }
+
+    // The session itself is saved by loginAndSaveSession below, once it is
+    // complete: written here, a sign-in that then fails would leave this
+    // account's session id under the one that is still signed in.
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sessionId', sessionId);
     await prefs.setString('username', widget.username);
     await prefs.setString('url', widget.serverUrl);
-    await prefs.setString('database', widget.database);
-    await prefs.setBool('isLoggedIn', true);
     await prefs.setInt('loginTimestamp', DateTime.now().millisecondsSinceEpoch);
 
     if (!mounted) return false;
@@ -495,7 +504,7 @@ class _TotpPageState extends State<TotpPage> {
     // screen here relies on.
     final status = await OdooSessionManager.loginAndSaveSession(
       serverUrl: widget.serverUrl,
-      database: widget.database,
+      database: database,
       userLogin: widget.username.trim(),
       password: widget.password.trim(),
       sessionId: sessionId,
@@ -526,7 +535,23 @@ class _TotpPageState extends State<TotpPage> {
       }
     }
 
-    final todoInstalled = await accessService.isTodoModuleInstalled();
+    final bool todoInstalled;
+    final AccessDenial? denial;
+    try {
+      // A session that ends during these checks is the new one, not that of
+      // the account that was active: nobody is signed out for it.
+      todoInstalled = await OdooSessionManager.withoutEndingSession(
+        accessService.isTodoModuleInstalled,
+      );
+      denial = todoInstalled
+          ? await OdooSessionManager.withoutEndingSession(
+              accessService.checkUserAccess,
+            )
+          : null;
+    } catch (_) {
+      await rollback();
+      rethrow;
+    }
     if (!todoInstalled) {
       await rollback();
       if (!mounted) return false;
@@ -540,7 +565,6 @@ class _TotpPageState extends State<TotpPage> {
       return false;
     }
 
-    final denial = await accessService.checkUserAccess();
     if (denial != null) {
       await rollback();
       if (!mounted) return false;

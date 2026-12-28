@@ -84,6 +84,7 @@ class PaginationControls extends StatelessWidget {
   }
 }
 
+/// Previous or next button of the page controls.
 class _ArrowButton extends StatelessWidget {
   final IconData icon;
   final bool enabled;

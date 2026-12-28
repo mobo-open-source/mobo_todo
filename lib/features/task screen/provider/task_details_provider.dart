@@ -4,6 +4,7 @@ import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/tag_model.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/user_model.dart';
 
+/// Loads the tags and users of the open task and tracks its deadline.
 class TaskDetailsProvider with ChangeNotifier {
   List<TaskTag> allTags = [];
   List<UserModel> allUSers = [];

@@ -12,6 +12,7 @@ import '../widgets/switch_tile.dart';
 import '../widgets/odoo_dropdown_tile.dart';
 import '../../../shared/widgets/action_tile.dart';
 import '../../../core/services/odoo_session_manager.dart';
+import '../../login/services/odoo_server_database.dart';
 import '../../../core/services/biometric_context_service.dart';
 import '../../../shared/widgets/snackbars/custom_snackbar.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -264,7 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await OdooSessionManager.logout();
 
       final prefs = await SharedPreferences.getInstance();
-      await prefs.clear();
+      await OdooServerDatabase.clearPreferencesKeepingDatabases(prefs);
 
       // Finish autofill context
       await Future.delayed(const Duration(milliseconds: 100));

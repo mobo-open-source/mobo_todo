@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/globalkey/global_keys.dart';
 import '../widgets/dialogs/rating_dialog.dart';
 
+/// Counts how the app is used and asks for a store review at a good time.
 class ReviewService {
   static final ReviewService _instance = ReviewService._internal();
 

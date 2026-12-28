@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'device_user_agent.dart';
+
 /// Thrown when the server responds successfully but database listing is
 /// disabled (Odoo returns a JSON-RPC error, or a null result, for
 /// `/web/database/list`) — a common production setting on Odoo Online and
@@ -15,6 +17,10 @@ class DatabaseListingDisabledException implements Exception {
 
 /// Service for fetching database lists directly from Odoo servers via RPC.
 class DatabaseService {
+  /// For the answer and for reading it: a server that accepts the connection
+  /// and then says nothing would keep it open for good.
+  static const Duration _answerLimit = Duration(seconds: 15);
+
   /// Fetches the list of available databases for a given [url].
   ///
   /// Transport failures are rethrown *unchanged* — [SocketException],
@@ -37,6 +43,7 @@ class DatabaseService {
       ..connectionTimeout = const Duration(seconds: 12)
       ..idleTimeout = const Duration(seconds: 10)
       ..maxConnectionsPerHost = 5
+      ..userAgent = DeviceUserAgent.value
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) => true;
 
@@ -51,8 +58,11 @@ class DatabaseService {
         jsonEncode({'jsonrpc': '2.0', 'method': 'call', 'params': {}, 'id': 1}),
       );
 
-      final response = await request.close();
-      responseBody = await response.transform(utf8.decoder).join();
+      final response = await request.close().timeout(_answerLimit);
+      responseBody = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_answerLimit);
     } finally {
       httpClient.close(force: true);
     }

@@ -9,6 +9,7 @@ import 'package:mobo_todo/features/activity%20screen/service/activity_utils.dart
 
 import 'package:provider/provider.dart';
 
+/// Activity icon of a record, with its count, that opens the activity list.
 class EnhancedActivityIcon extends StatefulWidget {
   final bool isDarkmode;
   final int resId;

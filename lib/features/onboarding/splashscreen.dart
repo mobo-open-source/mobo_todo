@@ -5,6 +5,7 @@ import 'package:mobo_todo/features/onboarding/get_started_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
+/// Launch screen shown while the app decides where to go.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 

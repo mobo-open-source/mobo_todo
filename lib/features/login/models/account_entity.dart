@@ -2,6 +2,7 @@ import 'package:isar_community/isar.dart';
 
 part 'account_entity.g.dart';
 
+/// A signed-in account with its session and Odoo details.
 @collection
 class AccountEntity {
   Id id = Isar.autoIncrement;

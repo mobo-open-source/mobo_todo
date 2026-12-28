@@ -6,6 +6,7 @@ import 'package:mobo_todo/features/dashboard%20screen/provider/dash_board_provid
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Dashboard card with an icon, a count and a short description.
 class TaskOverviewWidget extends StatelessWidget {
   final String count;
   final String title;
@@ -124,6 +125,7 @@ class TaskOverviewWidget extends StatelessWidget {
   }
 }
 
+/// Placeholder shown while an overview card loads.
 class AnalysisCardShimmer extends StatelessWidget {
   final double screenWidth;
   final double screenHeight;

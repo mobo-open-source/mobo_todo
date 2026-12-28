@@ -24,6 +24,7 @@ import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
 import 'package:mobo_todo/core/utils/color_constants.dart';
 import 'package:provider/provider.dart';
 
+/// Form for creating or editing a task.
 class AddTaskScreen extends StatefulWidget {
   final List<dynamic>? tags;
   final int? id;

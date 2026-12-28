@@ -9,6 +9,7 @@ import 'package:mobo_todo/features/dashboard%20screen/model/recent_task_model.da
 import 'package:odoo_rpc/odoo_rpc.dart';
 import 'package:provider/provider.dart';
 
+/// Loads the task counts and the recent tasks of the dashboard.
 class DashBoardProvider with ChangeNotifier {
   bool isLoading = false;
 
