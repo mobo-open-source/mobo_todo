@@ -1,3 +1,4 @@
+/// A scheduled activity as the activity screen shows it.
 class ActivityModel {
   final int id;
   final List<dynamic> activityTypeId;
@@ -65,6 +66,7 @@ class ActivityModel {
   }
 }
 
+/// The id and name of an activity type.
 class ActivityType {
   final int id;
   final String name;
@@ -81,6 +83,7 @@ class ActivityType {
   String toString() => name;
 }
 
+/// An activity with its type, assignee and deadline.
 class OdooActivity {
   final int id;
   final String type;
@@ -110,6 +113,7 @@ class OdooActivity {
   }
 }
 
+/// Activity counts per record type: total, today, overdue and planned.
 class MailActivityGroup {
   final int id;
   final String name;

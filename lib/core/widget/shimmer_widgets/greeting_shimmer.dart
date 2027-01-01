@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobo_todo/core/theme/app_theme.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// Placeholder shown while the dashboard greeting loads.
 class GreetingHeaderShimmer extends StatelessWidget {
   const GreetingHeaderShimmer({super.key});
 
@@ -58,6 +59,7 @@ class GreetingHeaderShimmer extends StatelessWidget {
   }
 }
 
+/// Round shimmer placeholder.
 class _ShimmerCircle extends StatelessWidget {
   final double size;
   final bool isDarkTheme;

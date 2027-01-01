@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+/// The kinds of snackbar, each with its own colours and icon.
 enum SnackbarType { info, success, warning, error }
 
+/// Shows the app's success, error, info and warning messages.
 class CustomSnackbar {
   static void show({
     required BuildContext context,
@@ -182,6 +184,7 @@ class CustomSnackbar {
 
 /// ===== UI WIDGET =====
 
+/// Layout of a snackbar: icon, title, message and close button.
 class _SnackBarContent extends StatelessWidget {
   final String title;
   final String message;
@@ -269,6 +272,7 @@ class _SnackBarContent extends StatelessWidget {
   }
 }
 
+/// Icon and colours of one [SnackbarType].
 class _SnackbarColors {
   final IconData icon;
   final Color iconColor;

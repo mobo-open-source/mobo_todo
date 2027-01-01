@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Dropdown form field in the app's style.
 class CustomDropdownField extends StatelessWidget {
   final String? value;
   final String labelText;

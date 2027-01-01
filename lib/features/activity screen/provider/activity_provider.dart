@@ -8,6 +8,7 @@ import 'package:mobo_todo/features/activity%20screen/model/activity_type_model.d
 import 'package:mobo_todo/features/activity%20screen/service/activity_service.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/user_model.dart';
 
+/// Loads the activities on the activity screen and the form's pickers.
 class ActivityProvider with ChangeNotifier {
   bool isloding = false;
 

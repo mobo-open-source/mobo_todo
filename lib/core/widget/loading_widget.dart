@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:mobo_todo/core/utils/color_constants.dart';
 
+/// Loading dialog with a title and a message.
 class ShowLoading extends StatelessWidget {
   final String title;
   final String action;

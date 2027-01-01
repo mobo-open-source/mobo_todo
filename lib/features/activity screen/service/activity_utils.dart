@@ -1,3 +1,4 @@
+/// Helpers that read and format the activity fields of a record.
 class ActivityUtils {
   /// Extract activity information from a Kanban record
   static Map<String, dynamic> extractActivityInfo(

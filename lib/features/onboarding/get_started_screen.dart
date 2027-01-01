@@ -7,6 +7,7 @@ import 'package:mobo_todo/core/const/app_colors.dart' as AppTheme;
 import 'package:mobo_todo/features/login/pages/server_setup_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Welcome carousel shown the first time the app is opened.
 class GetStartedScreen extends StatefulWidget {
   const GetStartedScreen({super.key});
 
@@ -18,7 +19,7 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
   late final List<Map<String, String>> onboardingData = [
     {
       'image': Platform.isIOS
-          ? "assets/getStarted/get-started-ios-01.jpg"
+          ? "assets/getStarted/get-started-ios-01.png"
           : "assets/getStarted/get-started-android-01.jpg",
       'title': 'Manage your tasks easily',
       'description':
@@ -26,7 +27,7 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
     },
     {
       'image': Platform.isIOS
-          ? 'assets/getStarted/get-started-ios-02.jpg'
+          ? 'assets/getStarted/get-started-ios-02.png'
           : 'assets/getStarted/get-started-android-02.jpg',
       'title': 'Organize all your tasks',
       'description':
@@ -34,7 +35,7 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
     },
     {
       'image': Platform.isIOS
-          ? 'assets/getStarted/get-started-ios-03.jpg'
+          ? 'assets/getStarted/get-started-ios-03.png'
           : 'assets/getStarted/get-started-android-03.jpg',
       'title': 'Schedule your \nnext activity',
       'description':
@@ -43,6 +44,16 @@ class _GetStartedScreenState extends State<GetStartedScreen> {
   ];
 
   int currentIndex = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Decode the slides up front so autoplay never shows a blank page.
+    for (final data in onboardingData) {
+      precacheImage(AssetImage(data['image']!), context, onError: (_, _) {});
+    }
+  }
+
   Future<void> _markGetStartedSeen() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('hasSeenGetStarted', true);

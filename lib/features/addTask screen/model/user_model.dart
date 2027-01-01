@@ -1,5 +1,6 @@
 import 'package:mobo_todo/core/utils/odoo_binary.dart';
 
+/// A user a task can be assigned to.
 class UserModel {
   final int id;
   final String name;

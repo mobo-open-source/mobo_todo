@@ -1,3 +1,4 @@
+/// A personal stage of the user, such as Inbox or Today.
 class PersonalStage {
   final int id;
   final String name;

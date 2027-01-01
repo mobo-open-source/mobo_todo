@@ -4,6 +4,7 @@ import 'package:mobo_todo/features/activity%20screen/model/activity_model.dart';
 import 'package:mobo_todo/features/task%20screen/provider/task_provider.dart';
 import 'package:provider/provider.dart';
 
+/// The Odoo calls for reading, scheduling and finishing activities.
 class ActivityService {
   /// Of the `project.task` ids in [resIds], returns the ones that belong to the
   /// To-do module (private tasks, i.e. not in any project).

@@ -1,5 +1,6 @@
 import 'package:mobo_todo/core/utils/odoo_version.dart';
 
+/// A to-do (`project.task`) with its tags, assignees and state.
 class TaskModel {
   final int id;
   final String name;

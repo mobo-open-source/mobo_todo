@@ -44,6 +44,7 @@ class SessionService extends ChangeNotifier {
       onSessionCleared: () {
         clearSession();
       },
+      onSessionIdRotated: adoptRotatedSessionId,
     );
 
     _currentSession = await OdooSessionManager.getCurrentSession();
@@ -75,12 +76,46 @@ class SessionService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Takes on the id Odoo replaced [previousId] with, in the session held here
+  /// and in the saved account that has it, so switching back to the account or
+  /// logging out uses an id the server still accepts.
+  ///
+  /// Listeners are not told: nothing they show depends on the id.
+  @visibleForTesting
+  Future<void> adoptRotatedSessionId(
+    String previousId,
+    String sessionId,
+  ) async {
+    final current = _currentSession;
+    if (current != null && current.sessionId == previousId) {
+      _currentSession = current.copyWith(
+        odooSession: current.odooSession.updateSessionId(sessionId),
+      );
+    }
+    var changed = false;
+    for (final account in _storedAccounts) {
+      if (account['sessionId']?.toString() == previousId) {
+        account['sessionId'] = sessionId;
+        changed = true;
+      }
+    }
+    if (changed) await _saveStoredAccountsWithRetry();
+  }
+
   /// Performs a full logout.
   ///
-  /// This clears the session on the Odoo server, wipes stored account metadata,
+  /// This ends the session on the Odoo server, wipes stored account metadata,
   /// removes all cached passwords, and resets the local service state.
+  ///
+  /// Every session the device forgets is ended on the server too: the active
+  /// one under the id Odoo last rotated it to, and each saved account's,
+  /// which would otherwise stay live in Odoo's Devices list with nothing left
+  /// on the device to use or end it. Fired and not awaited: a slow or
+  /// unreachable server must not hold up the logout itself.
   Future<void> logout() async {
     try {
+      final ending = await _sessionsToEnd();
+
       // Clear the session on the backend
       await OdooSessionManager.logout();
 
@@ -90,8 +125,87 @@ class SessionService extends ChangeNotifier {
       await _clearPasswordCaches();
 
       clearSession();
+
+      for (final session in ending) {
+        unawaited(
+          OdooSessionManager.endServerSession(
+            url: session['url']!,
+            database: session['database']!,
+            sessionId: session['sessionId']!,
+          ),
+        );
+      }
     } catch (e, stackTrace) {}
   }
+
+  /// Signs out of the active account only, after the server ended its
+  /// session (Odoo's Preferences → Devices → Log out, a password change,
+  /// `db_name` moving to another database).
+  ///
+  /// Unlike [logout], the other saved accounts stay, and the server is not
+  /// asked to end a session it already ended.
+  Future<void> signOutEndedSession() async {
+    try {
+      final session =
+          _currentSession ?? await OdooSessionManager.getCurrentSession();
+      await OdooSessionManager.logout();
+      if (session != null) {
+        final identity = _identityOf(session);
+        _storedAccounts.removeWhere(
+          (stored) => isSameAccount(stored, identity),
+        );
+        await _saveStoredAccountsWithRetry();
+        final secureStorage = SecureStorageService.instance;
+        await secureStorage.deletePassword(
+          'password_${session.userId}_${session.database}',
+        );
+        await secureStorage.deletePassword(
+          'password_${session.userLogin}_${session.database}',
+        );
+        await secureStorage.deletePassword(
+          'session_password_username_${session.userLogin}',
+        );
+      }
+    } catch (_) {}
+    clearSession();
+  }
+
+  /// The sessions [logout] ends on the server: the active one under its live
+  /// id, and every saved account's.
+  Future<List<Map<String, String>>> _sessionsToEnd() async {
+    final ending = <Map<String, String>>[];
+    try {
+      final session = await OdooSessionManager.getCurrentSession();
+      if (session != null) {
+        ending.add({
+          'url': session.serverUrl,
+          'database': session.database,
+          'sessionId': await OdooSessionManager.liveSessionId(),
+        });
+      }
+      for (final account in _storedAccounts) {
+        if (session != null && isSameAccount(account, _identityOf(session))) {
+          continue;
+        }
+        ending.add(_sessionOf(account));
+      }
+    } catch (_) {}
+    return ending;
+  }
+
+  /// [session]'s account, keyed the way the stored records are.
+  static Map<String, dynamic> _identityOf(AppSessionData session) => {
+    'userId': session.userId.toString(),
+    'serverUrl': session.serverUrl,
+    'database': session.database,
+  };
+
+  /// What [OdooSessionManager.endServerSession] needs of a stored [account].
+  static Map<String, String> _sessionOf(Map<String, dynamic> account) => {
+    'url': (account['serverUrl'] ?? account['url'] ?? '').toString(),
+    'database': (account['database'] ?? '').toString(),
+    'sessionId': (account['sessionId'] ?? '').toString(),
+  };
 
   // Account management methods
 
@@ -137,10 +251,13 @@ class SessionService extends ChangeNotifier {
     );
 
     if (!currentExists) {
+      // Stored with an empty password at first. A server that never answers
+      // must not hold up the start of the app; the account is still stored if
+      // the answer comes later.
       await storeAccount(
         _currentSession!,
         '',
-      ); // Store with empty password initially
+      ).timeout(const Duration(seconds: 15), onTimeout: () {});
     }
   }
 
@@ -192,8 +309,14 @@ class SessionService extends ChangeNotifier {
     bool markAsCurrent = true,
   }) async {
     try {
-      String? imageBase64;
-      String userDisplayName = session.userLogin;
+      // Kept when the server does not answer the question below.
+      final identity = _identityOf(session);
+      final known = _storedAccounts
+          .where((account) => isSameAccount(account, identity))
+          .firstOrNull;
+      String? imageBase64 = known?['imageBase64']?.toString();
+      String userDisplayName =
+          known?['userName']?.toString() ?? session.userLogin;
 
       // Try to fetch user details including image
       try {
@@ -222,6 +345,9 @@ class SessionService extends ChangeNotifier {
           }
         }
       } catch (e) {}
+
+      // The call above may have had Odoo replace the session id.
+      session = OdooSessionManager.withNewestId(session);
 
       // Create account data (WITHOUT password - stored securely)
       final accountData = {
@@ -497,30 +623,18 @@ class SessionService extends ChangeNotifier {
     }
   }
 
-  /// Cheap RPC probe confirming a restored session cookie is still accepted
-  /// by the server, without doing a password login.
+  /// Whether the server still accepts [session]'s saved cookie, asked without
+  /// doing a password login or making [session] the active one.
   ///
-  /// Must be called only after the session under test has been made active
-  /// (via [updateSessionDirectly]), since it always probes the *current*
-  /// session. Calls `client.callKw` directly rather than any helper that
-  /// auto-retries auth failures with a password login — that would silently
-  /// redo the re-authentication this probe exists to avoid.
-  Future<bool> isRestoredSessionLive(int userId) async {
-    try {
-      final client = await OdooSessionManager.getClientEnsured();
-      final result = await client.callKw({
-        'model': 'res.users',
-        'method': 'read',
-        'args': [
-          [userId],
-          ['id'],
-        ],
-        'kwargs': {},
-      });
-      return result is List && result.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
+  /// A session the server ended answers false. A server that can't tell is not
+  /// a dead session: that error is thrown, so the switch reports it instead of
+  /// asking for a sign-in.
+  Future<bool> isRestoredSessionLive(AppSessionData session) async {
+    final info = await OdooSessionManager.sessionInfoOf(
+      serverUrl: session.serverUrl,
+      sessionId: session.sessionId,
+    );
+    return info != null && info['uid'] == session.userId;
   }
 
   /// Whether the database behind the restored session that is now active has
@@ -637,13 +751,25 @@ class SessionService extends ChangeNotifier {
   /// there — "sometimes it doesn't remove".
   ///
   /// Returns whether a row was found and removed.
+  ///
+  /// Nothing on the device could end the removed account's session once it
+  /// is gone, so it is ended on the server now (fired and not awaited)
+  /// rather than left live in Odoo's Devices list.
   Future<bool> removeStoredAccountMatching(Map<String, dynamic> account) async {
     final index = _storedAccounts.indexWhere(
       (stored) => isSameAccount(stored, account),
     );
     if (index == -1) return false;
 
+    final session = _sessionOf(_storedAccounts[index]);
     await removeStoredAccount(index);
+    unawaited(
+      OdooSessionManager.endServerSession(
+        url: session['url']!,
+        database: session['database']!,
+        sessionId: session['sessionId']!,
+      ),
+    );
     return true;
   }
 

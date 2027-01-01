@@ -5,6 +5,7 @@ import 'package:mobo_todo/features/activity%20screen/provider/activity_provider.
 import 'package:odoo_rpc/odoo_rpc.dart';
 import 'package:provider/provider.dart';
 
+/// Icon of an activity type, coloured by the activity's state.
 class ActivityIcon extends StatelessWidget {
   final String? activityType;
   final String? activityState;
@@ -148,6 +149,7 @@ class ActivityIcon extends StatelessWidget {
   }
 }
 
+/// Activity icon for a record, taken from its Odoo data.
 class ActivityIconBadge extends StatelessWidget {
   final OdooClient client;
 

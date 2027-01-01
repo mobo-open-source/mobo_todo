@@ -15,6 +15,7 @@ import 'package:mobo_todo/shared/widgets/forms/mobo_dialog_actions.dart';
 
 import 'package:provider/provider.dart';
 
+/// Dialog that lists a record's activities.
 class CompactActivityOverlay extends StatefulWidget {
   final int resId;
   final String resModel;

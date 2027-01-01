@@ -7,6 +7,7 @@ import 'package:mobo_todo/core/services/odoo_session_manager.dart';
 import 'package:mobo_todo/shared/widgets/snackbars/custom_snackbar.dart';
 import 'package:mobo_todo/features/addTask%20screen/model/personal_stages_model.dart';
 
+/// Loads the personal stages and moves a task between them.
 class PersonalStageProvider with ChangeNotifier {
   List<PersonalStage> personalStages = [];
 

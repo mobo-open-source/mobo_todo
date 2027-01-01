@@ -1,3 +1,4 @@
+/// An activity type that can be picked in the form.
 class ActivityTypeModel {
   final int id;
   final String name;

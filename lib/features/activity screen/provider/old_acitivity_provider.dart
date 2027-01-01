@@ -5,6 +5,7 @@ import 'package:mobo_todo/features/activity%20screen/model/activity_model.dart';
 import 'package:mobo_todo/features/activity%20screen/provider/activity_views.dart';
 import 'package:mobo_todo/features/activity%20screen/service/activity_service.dart';
 
+/// Loads, creates and updates the activities of a single record.
 class OldAcitivityProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isCreating = false;

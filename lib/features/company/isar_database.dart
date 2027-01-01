@@ -6,6 +6,7 @@ import 'package:mobo_todo/features/login/models/account_entity.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 
+/// Opens the local database once and shares it.
 class IsarDatabase {
   IsarDatabase._();
   static Isar? _instance;
